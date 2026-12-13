@@ -168,9 +168,24 @@ def synk_data(n: dict) -> dict:
     return d | {"start_date_time": n["start"], "end_date_time": n["end"]}
 
 
+LOKAL_TZ = None  # HA's tidszone (sættes af koordinatoren); None = maskinens
+
+
+def lokal(v: object) -> str:
+    """En kalendertid som lokal ISO-tid – nogle kalendere (fx Google) giver UTC ("…Z"/"+00:00"). Datoer uden tid er urørte."""
+    s = str(v or "")
+    if "T" not in s:
+        return s
+    try:
+        t = datetime.fromisoformat(s.replace("Z", "+00:00"))
+    except ValueError:
+        return s
+    return t.astimezone(LOKAL_TZ).isoformat() if t.tzinfo else s
+
+
 def _start(e: dict) -> tuple[str, str]:
-    """(dato, tid) – 'Hele dagen' uden klokkeslæt. Starttider fra HA er lokale ISO-tider."""
-    s = str(e.get("start", ""))
+    """(dato, tid) – 'Hele dagen' uden klokkeslæt."""
+    s = lokal(e.get("start", ""))
     if "T" not in s:
         return s[:10], "Hele dagen"
     return s[:10], s[11:16].replace(":", ".")
@@ -629,11 +644,11 @@ def samvaer_dage(evs: list[dict], ord_: str, fra: date, til: date) -> set[str]:
         if r and not r.search(str(e.get("summary") or "")) or "Fra Aula (auto)" in str(e.get("description") or ""):
             continue  # PHome Aulas egne aftaler (fx "Ida · Skovtur") betyder ikke, at barnet er hos mig
         try:
-            s = str(e.get("start") or "")
-            start, slut = date.fromisoformat(s[:10]), date.fromisoformat(str(e.get("end") or s)[:10])
+            s = lokal(e.get("start"))
+            slut_s = lokal(e.get("end"))
+            start, slut = date.fromisoformat(s[:10]), date.fromisoformat((slut_s or s)[:10])
         except ValueError:
             continue
-        slut_s = str(e.get("end") or "")
         if slut > start and ("T" not in slut_s or slut_s[11:16] == "00:00"):  # heldagsaftaler (og aftaler til midnat) slutter dagen før
             slut -= timedelta(days=1)
         d = max(start, fra)

@@ -566,7 +566,7 @@ async def main():
         r = await hass.config_entries.options.async_configure(r["flow_id"], {k: v for k, v in entry.options["steder"].items()})
     assert r["type"] == "create_entry" and entry.options["ikoner"] == {"11": "🦌"}, r
     await vent(hass)
-    assert entry.runtime_data.status()[0]["ikon"] == "🦌" and "samvaer" not in entry.options or not entry.options["samvaer"]
+    assert entry.runtime_data.status()[0]["ikon"] == "🦌" and not entry.options.get("samvaer")
 
     # --- delebørn: Ida hos mig i en 7/7-rytme, der starter i morgen ---
     foer_samvaer = dict(entry.options)

@@ -230,6 +230,13 @@ t = tolk.samvaer_tillad
 assert t("altid", False, False) and not t("mine", False, True) and t("mine_foer", False, True) and t("mine", None, False) and not t("mine_foer", False, None)
 print("test_tolk: ok (delebørn)")
 
+# kalendertider i UTC (fx Google) lægges i lokal tid, før datoen tages
+from zoneinfo import ZoneInfo
+tolk.LOKAL_TZ = ZoneInfo("Europe/Copenhagen")
+assert tolk.samvaer_dage([{"summary": "Ida", "start": "2026-12-13T23:30:00Z", "end": "2026-12-14T23:00:00+00:00"}], "Ida", d0, d0 + timedelta(days=5)) == {"2026-12-14"}
+assert tolk.aftaler([{"summary": "Ida · Tur", "start": "2026-12-14T23:30:00Z"}], ["Ida"])[0]["dato"] == "2026-12-15"
+tolk.LOKAL_TZ = None
+
 # ugenoter: ÆØÅ som HTML-koder eller forkert tegnsæt, og formateringen bevares (linjer, punkter, **fed**)
 assert tolk.ren("Husk gr&oslash;nne &aelig;bler og &Aring;-tur") == "Husk grønne æbler og Å-tur"
 assert tolk.ren("Ã¦blerne pÃ¥ bÃ¥den") == "æblerne på båden"

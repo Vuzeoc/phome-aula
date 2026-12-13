@@ -49,6 +49,7 @@ class Aula:
         self.hass = hass
         self.entry = entry
         self._store: Store[dict] = Store(hass, 1, f"{DOMAIN}.tilstand")
+        tolk.LOKAL_TZ = dt_util.get_default_time_zone()  # kalendertider i UTC → lokale datoer
         self.t: dict[str, Any] = {}
         self.v: dict[str, Any] = {"aftaler": [], "samtaler": [], "opslag": [], "tider": {}, "ferie": [], "lukket": [], "samvaer": {}}  # panelets data (genberegnes)
         self.lyttere: list[Callable[[], None]] = []
