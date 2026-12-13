@@ -69,9 +69,10 @@ async def main() -> None:
 
         # 2: søg PHome Aula
         await knap.click()
-        soeg = side.locator("dialog-add-integration-flow search-input, dialog-add-integration-flow ha-input-search").first
+        soeg = side.get_by_placeholder("Søg efter et mærkenavn")
         await soeg.wait_for(timeout=30000)  # listen over integrationer skal være hentet, før der skrives
         await side.wait_for_timeout(1500)
+        await soeg.click()
         await side.keyboard.type("PHome Aula", delay=40)
         fund = side.get_by_text("PHome Aula", exact=True).last
         await fund.wait_for()
@@ -79,6 +80,7 @@ async def main() -> None:
 
         # 3–4: opsætningen
         await fund.click()
+        await system_trin(side, "02b-skolens-system")
         await side.get_by_text("Funktioner", exact=False).first.wait_for(timeout=30000)
         await billede(side, "03-opsaetning-top")
         await side.mouse.move(640, 400)
@@ -108,13 +110,33 @@ async def main() -> None:
         await tand.wait_for()
         await billede(side, "07-konfigurer", tand)
         await tand.click()
+        await system_trin(side)
         await side.get_by_text("Funktioner", exact=False).first.wait_for(timeout=30000)
         await billede(side, "08-indstillinger")
+        # 11: trinnet Delebørn (videre med Næste/Indsend uden ændringer, til trinnet vises; gemmes ikke)
+        for _ in range(4):
+            if await side.get_by_text("Delebørn", exact=False).count():
+                break
+            for _ in range(12):
+                await side.mouse.wheel(0, 400)
+            await side.get_by_role("button", name="Næste").or_(side.get_by_role("button", name="Indsend")).first.click()
+            await side.wait_for_timeout(2500)
+        await side.get_by_text("Delebørn", exact=False).first.wait_for(timeout=30000)
+        await billede(side, "11-deleboern")
         await side.keyboard.press("Escape")
 
         await side.wait_for_timeout(95000)  # PHome Aula henter fremmøde/ferie 90 s efter start
         await panel(side)
         await b.close()
+
+
+async def system_trin(side, navn: str = "") -> None:
+    """Første trin: skolens system (Aula, ForældreIntra eller begge) – standard Aula, videre med Næste."""
+    await side.get_by_text("Hvilket system bruger skolen", exact=False).first.wait_for(timeout=30000)
+    naeste = side.get_by_role("button", name="Næste").or_(side.get_by_role("button", name="Indsend")).first
+    if navn:
+        await billede(side, navn, naeste)
+    await naeste.click()
 
 
 async def panel(side) -> None:

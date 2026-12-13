@@ -113,7 +113,9 @@ en **AI Task**: den svarer altid i den rigtige form og kan ikke styre noget i hu
 
 3. Vælg skolens system: **Aula**, **ForældreIntra (eksperimentel)** eller begge. Vælger du ForældreIntra, kommer et trin, hvor
    du skriver skolens adresse (fx `minskole` for minskole.m.skoleintra.dk), brugernavn og adgangskode – det almindelige login,
-   ikke UNI-Login eller MitID. For ForældreIntra-børn virker kun **Beskeder**; resten af funktionerne kræver Aula.
+   ikke UNI-Login eller MitID. For ForældreIntra-børn virker kun **Beskeder**; resten af funktionerne kræver Aula. Tryk **Indsend**.
+
+![Skolens system](billeder/guide/02b-skolens-system.png)
 
 4. PHome Aula spørger selv Aula (og ForældreIntra), hvilke børn I har, og viser dem. Sæt flueben ved de børn, der skal følges, og vælg under
    **Funktioner**, hvad PHome Aula skal gøre. Det, der ikke har flueben, er slået fra. Funktioner mærket *AI* kræver en AI.
@@ -190,9 +192,11 @@ Alt kan ændres bagefter: gå til **Indstillinger → Enheder & tjenester → PH
 Her kan du vælge børn og funktioner om, skifte telefoner, kalender eller AI, flytte institutionen og slå **Skyggetilstand** fra
 nederst.
 
-**Delebørn:** bor et barn kun hos jer en del af tiden, så vælg barnet i trinnet *Delebørn*. Vælg derefter, hvordan PHome Aula ved,
+**Delebørn:** bor et barn kun hos jer en del af tiden, så tryk **Indsend** videre til trinnet *Delebørn* (efter skolens system, funktioner og ikoner), og vælg barnet. Vælg derefter, hvordan PHome Aula ved,
 hvornår barnet er hos jer (samværskalender, fast rytme som 7/7 eller en kontakt i Home Assistant), og hvad der kun skal ske på jeres dage.
 Se [Delebørn i README](../README.md#delebørn-valgfrit).
+
+![Delebørn](billeder/guide/11-deleboern.png)
 
 ![Indstillinger](billeder/guide/08-indstillinger.png)
 
