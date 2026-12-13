@@ -3,8 +3,8 @@
   <img src="custom_components/phome_aula/brand/logo@2x.png" alt="PHome Aula" width="420">
 </picture></p>
 
-<p align="center"><b>PHome Aula – familiens Aula i Home Assistant: beskeder læst for jer, aftaler i kalenderen, dagens resumé og tryg afhentning.</b><br>
-<i>Aula companion for Home Assistant (Danish schools and day care). English summary at the bottom.</i></p>
+<p align="center"><b>PHome Aula – familiens Aula (og ForældreIntra) i Home Assistant: beskeder læst for jer, aftaler i kalenderen, dagens resumé og tryg afhentning.</b><br>
+<i>Aula and ForældreIntra companion for Home Assistant (Danish schools and day care). English summary at the bottom.</i></p>
 
 > **Uofficiel.** PHome Aula er ikke lavet af, godkendt af eller forbundet med Aula eller KOMBIT. "Aula" nævnes kun for at sige,
 > hvad integrationen arbejder sammen med.
@@ -14,6 +14,9 @@
 PHome Aula bygger oven på [Aula-integrationen](https://github.com/scaarup/aula), som henter jeres data fra Aula. PHome Aula
 læser de nye beskeder og opslag, finder det, I skal gøre eller huske, skriver aktiviteter i jeres kalender og sender en kort besked
 til jeres telefoner. I sidepanelet **Aula** ser I børnenes dag, hvad der skal i tasken, ugen og de seneste opslag.
+
+Bruger skolen **ForældreIntra** (SkoleIntra, fx mange fri- og privatskoler), kan den vælges i stedet for Aula eller sammen med
+den – indtil videre kun beskeder og stadig eksperimentel ([se nedenfor](#forældreintra-eksperimentel)).
 
 <p align="center"><img src="docs/billeder/guide/10-panel-hele.png" alt="Sidepanelet Aula (opdigtede børn)" width="720"></p>
 
