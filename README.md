@@ -190,15 +190,18 @@ vælger I **Aula**, **ForældreIntra** eller **begge**.
 
 ## Begrænsninger
 
-- Aula-integrationen viser kun den **seneste ulæste** besked og henter hvert 5. minut. Læser I beskeden i Aula-appen først, eller
-  kommer to beskeder inden for 5 minutter, kan en besked blive overset.
-- Nogle kalendere (fx iCloud via CalDAV) kan ikke slettes i fra Home Assistant. Ret fejl i kalender-appen.
-- **Eksperimentelt:** flere børn, skolefunktionerne (ugeplan, lektier, huskeliste, skolemad), lukkedage og afhentningsadvarslen
-  fra Aula ("gik med") er bygget efter Aulas data, men endnu kun afprøvet med ét børnehavebarn. Meld gerne tilbage under Issues.
-- Afhentningsvagten kræver, at telefonerne melder deres placering til Home Assistant, og at placeringen er frisk, når I henter.
+- **Aula-beskeder:** Aula-integrationen viser kun den **seneste ulæste** besked og henter hvert 5. minut. Læser I beskeden i
+  Aula-appen først, eller kommer to beskeder inden for 5 minutter, kan en besked blive overset. (ForældreIntra har ikke den
+  begrænsning – dér hentes alle nye beskeder.)
+- **Kalendere:** nogle kalendere (fx iCloud via CalDAV) lader ikke Home Assistant slette aftaler. Ret fejl i kalender-appen.
+- **Kun prøvet i lille skala:** udvikleren har ét børnehavebarn i Aula. Flere børn, skolefunktionerne (ugeplan, lektier,
+  huskeliste, skolemad), lukkedage og afhentningsadvarslen fra Aula ("gik med") er bygget efter Aulas data og prøvet med
+  opdigtede børn, men ikke i en rigtig familie med skolebørn. Meld gerne tilbage under Issues.
+- **ForældreIntra** er ikke prøvet mod en rigtig skole og giver kun beskeder (se [ForældreIntra](#forældreintra-eksperimentel)).
+- **Delebørn** er prøvet med opdigtede kalendere, endnu ikke med en rigtig samværskalender.
+- **Afhentningsvagten** kræver, at telefonerne melder deres placering til Home Assistant, og at placeringen er frisk, når I henter.
   Melder en telefon sjældent, kan der komme en falsk advarsel. Har I selv en zone ved institutionen, tæller den også.
-- **Delebørn** er prøvet med test og opdigtede kalendere, endnu ikke med en rigtig samværskalender. Meld gerne tilbage.
-- Skolefunktionerne kræver, at de er slået til i Aula-integrationen (ugeplan, Min Uddannelse, skolemad).
+- **Skolefunktionerne** kræver, at de er slået til i Aula-integrationen (ugeplan, Min Uddannelse, skolemad).
 
 ---
 
