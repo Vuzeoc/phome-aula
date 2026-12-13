@@ -1,4 +1,4 @@
-// PHome Aula – sidepanelet. Læser kun sensor.phome_aula; følger Home Assistants tema.
+// PHome Aula – sidepanelet. Data hentes med websocket-kommandoen phome_aula/data, når sensor.phome_aula ændrer sig; følger Home Assistants tema.
 const E = "sensor.phome_aula";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -205,11 +205,17 @@ p{margin:4px 0;line-height:1.45}
 class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement : class {}) {
   set hass(h) {
     const s = h.states[E];
-    const noegle = (s ? s.last_updated : "x") + (h.themes && h.themes.darkMode ? "m" : "l");  // lyst/mørkt skifter logoets bund
+    const version = s ? `${s.last_updated}|${s.attributes.version}` : "x";
+    const noegle = version + (h.themes && h.themes.darkMode ? "m" : "l");  // lyst/mørkt skifter logoets bund
     this._hass = h;
     if (this._menu) this._menu.hass = h;
     if (noegle === this._noegle) return;
     this._noegle = noegle;
+    if (h.callWS && version !== this._version) {  // nye data: hent dem (ligger ikke i sensorens attributter)
+      this._version = version;
+      h.callWS({ type: "phome_aula/data" }).then((d) => { this._data = d; this.tegn(); }, () => this.tegn());  // fejl: tegn med det, der er
+      if (!this._data) return;
+    }
     this.tegn();
   }
   set narrow(v) { this._narrow = v; if (this._menu) this._menu.narrow = v; }
@@ -234,7 +240,7 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
   tegn() {
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     const s = this._hass.states[E];
-    const a = s ? s.attributes : {}, ind = a.indstillinger || {}, nu = new Date(), i_dag = iso(nu), i_morgen = iso(plusDage(nu, 1));
+    const a = this._data || (s ? s.attributes : {}), ind = a.indstillinger || {}, nu = new Date(), i_dag = iso(nu), i_morgen = iso(plusDage(nu, 1));
     const tema = TEMAER[Object.hasOwn(TEMAER, ind.tema) ? ind.tema : "taskehuset"];
     // .ny = første tegning: kun dér glider kortene ind (ellers ville hver opdatering af sensoren blinke)
     let h = `<style>${CSS}</style><div class="side${this._hass.themes && this._hass.themes.darkMode ? " moerk" : ""}${this._tegnet ? "" : " ny"}" style="${

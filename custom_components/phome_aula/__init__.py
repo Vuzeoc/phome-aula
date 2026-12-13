@@ -9,7 +9,8 @@ import voluptuous as vol
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.components import websocket_api
+from homeassistant.core import HomeAssistant, ServiceCall, callback, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import ConfigEntryNotReady, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import issue_registry as ir
@@ -34,7 +35,19 @@ def _aula(hass: HomeAssistant) -> Aula:
     return e[0].runtime_data
 
 
+@websocket_api.websocket_command({vol.Required("type"): "phome_aula/data"})
+@callback
+def ws_data(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Panelets data – kun for et logget ind HA-login (ikke i sensorens attributter, hvor AI-agenter med tilstandsadgang kan læse dem)."""
+    if not (e := hass.config_entries.async_loaded_entries(DOMAIN)):
+        connection.send_error(msg["id"], "ikke_klar", "PHome Aula er ikke startet")
+        return
+    from .sensor import panel_data  # noqa: PLC0415
+    connection.send_result(msg["id"], panel_data(e[0].runtime_data))
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    websocket_api.async_register_command(hass, ws_data)
     async def resume(call: ServiceCall) -> ServiceResponse:
         return await _aula(hass).dagens_resume(tvang=True, proev=call.data["proev"])
 

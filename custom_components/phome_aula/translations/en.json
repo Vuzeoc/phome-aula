@@ -286,6 +286,10 @@
     "intra_forbindelse": {
       "title": "ForældreIntra does not answer",
       "description": "PHome Aula has not been able to fetch ForældreIntra messages for several hours. It keeps trying and this notice disappears when it works again. If it continues, download the diagnostics and report it."
+    },
+    "besked_sensor": {
+      "title": "Aula message sensor not found",
+      "description": "PHome Aula cannot find the message sensor from the Aula integration, so no Aula messages are processed. Check that the Aula integration is set up and that its message sensor is enabled."
     }
   }
 }

@@ -60,6 +60,7 @@ class Aula:
         self._opslag_forsoeg: dict[str, int] = {}
         self._boern_lytter = False
         self.stoppet = False
+        self.version = 0  # tælles op ved hver ændring af panelets data
         self._resume_fejl: tuple = (None, 0)  # (dato, mislykkede resumé-forsøg)  # sat ved unload: en kørsel, der stadig er i gang, må ikke sende eller gemme mere
         self.ai_fejl = ""
         self._kam: tuple = (None, [])  # (dato, klassekammeraters navne fra fødselsdagskalenderen)
@@ -121,7 +122,7 @@ class Aula:
             await self._gem()
         lyt = self.entry.async_on_unload
         if self.aula:
-            lyt(async_track_state_change_event(self.hass, [BESKED_SENSOR], self._besked_aendret))
+            lyt(async_track_state_change_event(self.hass, [self.besked_sensor], self._besked_aendret))
         if self.intra_boern and (fi := self.o.get(CONF_INTRA)):  # noqa: SIM102  # egen cookie-krukke: ForældreIntra-login blandes ikke med andet
             # oprettet under opsætningen af integrationen: HA lukker sessionen selv, når den genindlæses eller fjernes
             self.intra = intra.Klient(async_create_clientsession(self.hass, cookie_jar=aiohttp.CookieJar()), fi["skole"], fi["brugernavn"], fi["adgangskode"])
@@ -160,8 +161,14 @@ class Aula:
 
     async def _efter_start(self, _now=None) -> None:
         self._lyt_boern()
-        if self.aula and (s := self.hass.states.get(BESKED_SENSOR)):  # kom beskeden, mens vi ikke lyttede (genstart), behandles den nu
+        if self.aula and (s := self.hass.states.get(self.besked_sensor)):  # kom beskeden, mens vi ikke lyttede (genstart), behandles den nu
             await self._sikkert("besked", lambda: self._ny_besked(s))
+        if self.aula and self.har("beskeder") and not s:  # ingen beskedsensor: ellers kommer der bare ingen beskeder, uden at nogen ved hvorfor
+            _LOGGER.warning("PHome Aula: Aula-integrationens beskedsensor findes ikke – der kommer ingen Aula-beskeder")
+            ir.async_create_issue(self.hass, DOMAIN, "besked_sensor", is_fixable=False, severity=ir.IssueSeverity.WARNING,
+                                  translation_key="besked_sensor")
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, "besked_sensor")
         dag = OPSLAG_FRA <= dt_util.now().hour < OPSLAG_TIL  # ingen beskeder om natten efter en natlig genstart
         if dag and self.intra and self.har("beskeder"):
             await self._sikkert("hent_intra", self.hent_intra)
@@ -178,6 +185,7 @@ class Aula:
 
     @callback
     def meld(self) -> None:
+        self.version += 1
         for f in self.lyttere:
             try:
                 f()
@@ -204,8 +212,13 @@ class Aula:
                     ud[s.entity_id] = b["fornavn"]
         return ud
 
+    @property
+    def besked_sensor(self) -> str:
+        """Aula-integrationens beskedsensor – slået op på dens unikke id, så en omdøbt sensor stadig virker."""
+        return er.async_get(self.hass).async_get_entity_id("binary_sensor", AULA, "aulamessage") or BESKED_SENSOR
+
     def _fp(self) -> str | None:
-        s = self.hass.states.get(BESKED_SENSOR)
+        s = self.hass.states.get(self.besked_sensor)
         if not s or s.state != "on":
             return None
         a = s.attributes
@@ -226,9 +239,10 @@ class Aula:
         kort: dict[str, str] = {}
         if self.skjul_navne:
             andre = tolk.navne(self.o.get(CONF_IGNORER)) + tolk.navne(self.o.get(CONF_AFHENTERE)) + list(navne or []) + await self._kammerater()
-            instruktioner, kort = tolk.skjul(instruktioner, [b["navn"] for b in self.alle_boern] + [b["fornavn"] for b in self.alle_boern], andre, prompt.SKELET)
+            instruktioner, kort = tolk.skjul_data(instruktioner, [b["navn"] for b in self.alle_boern] + [b["fornavn"] for b in self.alle_boern], andre)
             if kort:
                 instruktioner += prompt.PLADSHOLDERE
+        instruktioner = tolk.uden_mark(instruktioner)
         try:
             async with asyncio.timeout(AI_TID):
                 if self.ai.startswith("conversation."):  # samtaleagent: svaret er fri tekst – bed om JSON og læs det selv

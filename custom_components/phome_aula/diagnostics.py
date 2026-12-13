@@ -8,7 +8,7 @@ from __future__ import annotations
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import (AULA, BESKED_SENSOR, CONF_AFHENTERE, CONF_IGNORER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER,
+from .const import (AULA, CONF_AFHENTERE, CONF_IGNORER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER,
                     CONF_RESUME_TID, CONF_STEDER, CONF_TEMA, CONF_VOKSNE, FUNKTIONER)
 
 
@@ -17,7 +17,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         return {"indlaest": False, "aula_api_call": hass.services.has_service(AULA, "api_call"),
                 "kilder": list((entry.data | entry.options).get("kilder", ["aula"]))}
     o = a.o
-    besked = hass.states.get(BESKED_SENSOR)
+    besked = hass.states.get(a.besked_sensor)
     boern = []
     for b in a.boern:
         s = (eid := a.barn_sensor(b["id"])) and hass.states.get(eid)

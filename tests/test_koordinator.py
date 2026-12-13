@@ -36,6 +36,11 @@ KALD = {"ai": [], "notify": [], "opret": [], "api": []}
 KAL: dict[str, list] = {"calendar.familie": [], "calendar.ugeplan_ida": [], "calendar.samtaler_ida": [], "calendar.ugeplan_frida": []}
 
 
+
+def panel(hass):
+    """Panelets data, som websocket-kommandoen phome_aula/data giver dem."""
+    return sys.modules["custom_components.phome_aula.sensor"].panel_data(hass.config_entries.async_entries("phome_aula")[0].runtime_data)
+
 async def falsk_api(call):
     KALD["api"].append(call.data["uri"])
     if "getProfilesByLogin" in call.data["uri"]:
@@ -299,7 +304,7 @@ async def main():
     nulstil()
     r = await hass.services.async_call("phome_aula", "hent_opslag", {}, blocking=True, return_response=True)
     assert r["nye"] == ["Frist"] and len(KALD["notify"]) == 2 and "(Mariehønen)" in KALD["notify"][0][1], (r, KALD["notify"])
-    assert hass.states.get("sensor.phome_aula").attributes["opslag"][0]["slags"] == "gruppe"
+    assert panel(hass)["opslag"][0]["slags"] == "gruppe"
     # flere end 5 nye på én gang: de 5 ældste nu, resten i næste kørsel – intet tabes
     POSTER[:0] = [post(i, f"Nyt {i}", "Tekst", NU[0] - timedelta(minutes=10 - i)) for i in range(109, 101, -1)]
     nulstil()
@@ -333,11 +338,18 @@ async def main():
 
     # --- panelets data ---
     await a.opdater()
-    s = hass.states.get("sensor.phome_aula")
-    assert s.state == "3" and [x["navn"] for x in s.attributes["aftaler"]] == ["Skovtur", "Teater", "Forældresamtale"], s.attributes["aftaler"]
-    assert s.attributes["aftaler"][0]["medbring"] == "Madpakke" and s.attributes["samtaler"][0]["tid"] == "14.00"
-    assert s.attributes["besked"]["emne"] == "Opfundet" and s.attributes["indstillinger"]["resume"] is True
-    assert s.attributes["indstillinger"]["tema"] == "taskehuset"  # standardtema uden valg
+    s, at = hass.states.get("sensor.phome_aula"), panel(hass)
+    assert "aftaler" not in s.attributes and "besked" not in s.attributes  # navne og tekster ligger ikke i tilstanden (AI-agenter kan læse den)
+    class Forbindelse:  # websocket-kommandoen, panelet bruger
+        def send_result(self, i, r):
+            self.svar = r
+    f = Forbindelse()
+    sys.modules["custom_components.phome_aula"].ws_data(hass, f, {"id": 1, "type": "phome_aula/data"})
+    assert f.svar["aftaler"] == at["aftaler"] and f.svar["besked"]["emne"] == "Opfundet"
+    assert s.state == "3" and [x["navn"] for x in at["aftaler"]] == ["Skovtur", "Teater", "Forældresamtale"], at["aftaler"]
+    assert at["aftaler"][0]["medbring"] == "Madpakke" and at["samtaler"][0]["tid"] == "14.00"
+    assert at["besked"]["emne"] == "Opfundet" and at["indstillinger"]["resume"] is True
+    assert at["indstillinger"]["tema"] == "taskehuset"  # standardtema uden valg
 
     # --- dagens resumé: venter, intet fremmøde, sender med opslag, kun én gang ---
     nulstil()
@@ -435,7 +447,7 @@ async def main():
     assert a.barn_sensor(11) == eid == "sensor.skolen_ida", eid  # fundet via unik id 'aula11'
     await a.hent_fremmoede()
     assert all("api_call" not in u and "post" not in u.lower() for u in KALD["api"])  # kun læsekald
-    at = hass.states.get("sensor.phome_aula").attributes
+    at = panel(hass)
     assert at["tider"]["Ida"][:2] == [{"dato": "2026-12-14", "ind": "08:00", "ud": "16:25", "ferie": False},
                                       {"dato": "2026-12-15", "ind": "", "ud": "", "ferie": False}], at["tider"]
     assert [f["titel"] for f in at["ferie"]] == ["Dagene op til jul"] and at["ferie"][0]["barn"] == "Ida"  # sommer er slut
@@ -481,7 +493,7 @@ async def main():
     NU[0] = gem_nu
 
     # --- skole: ugeplan, opgaver, skolemad + ugens overblik ---
-    sk = hass.states.get("sensor.phome_aula").attributes["skole"]
+    sk = panel(hass)["skole"]
     assert sk == {"Ida": {"ugeplan": "Mandag: idræt", "opgaver": [{"titel": "Læs s. 10", "dato": "2026-12-15", "fag": "Dansk", "indhold": "x"}],
                           "skolemad": "Lasagne"}}, sk
     nulstil()
@@ -497,7 +509,7 @@ async def main():
     nulstil()
     await a.hent_fremmoede()
     await a.ferie_paamindelser()
-    at = hass.states.get("sensor.phome_aula").attributes
+    at = panel(hass)
     assert not KALD["api"] and not KALD["notify"] and at["ferie"] == [] and at["skole"] == {} and at["tider"] == {}, KALD
     hass.states.async_set(eid, "Gået", SKOLE | {"exitWith": "Ukendt Person"})
     await vent(hass)
@@ -518,7 +530,7 @@ async def main():
     POSTER.insert(0, post(6, "Nyt", "Tekst", NU[0]))
     await a.hent_opslag()
     assert not KALD["notify"] and not KALD["ai"]
-    assert hass.states.get("sensor.phome_aula").attributes["indstillinger"]["resume"] is False
+    assert panel(hass)["indstillinger"]["resume"] is False
 
     # --- helligdage og lukkedage: besked dagen før + panelets fridage ---
     hass.config_entries.async_update_entry(entry, options=entry.options | {"funktioner": ["beskeder", "helligdage"]})
@@ -536,7 +548,7 @@ async def main():
     await a.hent_fremmoede()  # kun helligdage slået til: lukkedage hentes, ferie og fremmøde ikke
     assert a.v["lukket"] and not any("getVacation" in u or "getPresenceTemplates" in u for u in KALD["api"]), KALD["api"]
     a.meld()
-    assert isinstance(hass.states.get("sensor.phome_aula").attributes["fridage"], list)
+    assert isinstance(panel(hass)["fridage"], list)
 
     # --- ikoner: gættet ud fra stuen, kan ændres under Indstillinger (eget trin) ---
     assert entry.runtime_data.status()[0]["ikon"] == "🐞"

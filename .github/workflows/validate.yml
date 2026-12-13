@@ -18,3 +18,16 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
+
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install "homeassistant==2026.11.2" pyflakes
+      - run: python -m pyflakes custom_components/phome_aula/*.py tests/*.py
+      - run: python -X utf8 tests/test_tolk.py
+      - run: python -X utf8 tests/test_koordinator.py
+      - run: python -X utf8 tests/test_intra.py

@@ -286,6 +286,10 @@
     "intra_forbindelse": {
       "title": "ForældreIntra svarer ikke",
       "description": "PHome Aula har ikke kunnet hente ForældreIntra-beskeder i flere timer. Den bliver ved med at prøve, og beskeden forsvinder, når det virker igen. Fortsætter det, så hent diagnostikken og meld det."
+    },
+    "besked_sensor": {
+      "title": "Aulas beskedsensor findes ikke",
+      "description": "PHome Aula kan ikke finde beskedsensoren fra Aula-integrationen, så der behandles ingen Aula-beskeder. Tjek, at Aula-integrationen er sat op, og at dens beskedsensor er slået til."
     }
   }
 }

@@ -547,6 +547,29 @@ def skjul(tekst: str, boern: list[str], navne: list[str], undtag: set[str] = fro
     return tekst, kort
 
 
+MS, ME, _SEP = "\ue000", "\ue001", "\ue002"  # usynlige mærker om data i prompten (private tegn: står aldrig i rigtig tekst)
+_DATA = re.compile(f"{MS}(.*?){ME}", re.S)
+
+
+def mark(v: object) -> str:
+    """Data i prompten (Aula-tekst, navne): kun dét må Skjul navne ændre – promptens faste tekst ("Tom, hvis …") røres aldrig."""
+    return MS + str(v or "").replace(MS, "").replace(ME, "").replace(_SEP, "") + ME
+
+
+def uden_mark(tekst: str) -> str:
+    return tekst.replace(MS, "").replace(ME, "")
+
+
+def skjul_data(tekst: str, boern: list[str], navne: list[str]) -> tuple[str, dict[str, str]]:
+    """skjul() på alle mærkede datafelter på én gang (samme pladsholder for samme navn overalt)."""
+    dele = _DATA.findall(tekst)
+    if not dele:
+        return tekst, {}
+    skjult, kort = skjul(_SEP.join(dele), boern, navne)
+    nye = iter(skjult.split(_SEP))
+    return _DATA.sub(lambda m: MS + next(nye) + ME, tekst), kort
+
+
 def genskab(svar: dict, kort: dict[str, str]) -> dict | None:
     """Sæt de rigtige navne/numre tilbage i AI'ens svar. None, hvis svaret har pladsholdere, der ikke blev udstedt
     (AI'en har ændret eller fundet på dem) – så bruges reserven, og intet ukendt navn når frem."""

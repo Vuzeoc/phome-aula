@@ -114,6 +114,11 @@ KALD = {"ai": [], "notify": []}
 AI = {"svar": {"relevant": "ja", "haster": "nej", "resume": "Ida skal have madpakke med fredag.", "handling": "", "events_json": "[]"}}
 
 
+
+def panel(hass):
+    """Panelets data, som websocket-kommandoen phome_aula/data giver dem."""
+    return sys.modules["custom_components.phome_aula.sensor"].panel_data(hass.config_entries.async_entries("phome_aula")[0].runtime_data)
+
 async def falsk_ai(call):
     KALD["ai"].append(call.data)
     return {"data": AI["svar"]}
@@ -333,7 +338,7 @@ async def main():
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"kilder": ["aula", "intra"]})
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"skole": "testskole", "brugernavn": "anne"})  # uændret: intet login
     assert r["type"] == "abort" and r["reason"] == "aula_mangler", r
-    st = hass.states.get("sensor.phome_aula").attributes["boern"]
+    st = panel(hass)["boern"]
     assert [(b["fornavn"], b["status"], b["ikon"]) for b in st] == [("Ida", "n/a", "🦊"), ("Bo", "n/a", "")], st  # panelet: ingen komme/gå
     await hass.async_stop()
 
@@ -364,7 +369,7 @@ async def main():
     await a.hent_opslag()
     assert (await a.hent_intra())["foerste_koersel"]
     assert any("getAllPosts" in u for u in api) and not any("fi_" in u or "124" in u for u in api), api  # ForældreIntra-børn aldrig i Aula-kald
-    assert [b["fornavn"] for b in hass.states.get("sensor.phome_aula").attributes["boern"]] == ["Ida", "Bo"]  # Aula først
+    assert [b["fornavn"] for b in panel(hass)["boern"]] == ["Ida", "Bo"]  # Aula først
     r = await hass.config_entries.options.async_init(entry.entry_id)  # ForældreIntra fravælges: forvalget har kun børn, der kan vælges
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"kilder": ["aula"]})
     assert r["step_id"] == "valg" and r["data_schema"]({})["boern"] == ["11"], r
