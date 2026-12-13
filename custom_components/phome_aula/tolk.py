@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import re
 from datetime import date, datetime, time, timedelta
@@ -19,7 +20,33 @@ MAKS_SKEMA = 12  # flere skemalektioner end dette på 30 dage kopieres ikke (vil
 
 def ren(tekst: object) -> str:
     """HTML → én linje tekst. Loft på input: regexerne er langsomme på lange tekster med mange '<'."""
-    return _MELLEMRUM.sub(" ", _TAG.sub(" ", _SKJULT.sub(" ", str(tekst or "")[:20000]))).strip()
+    return _rette_tegn(_MELLEMRUM.sub(" ", html.unescape(_TAG.sub(" ", _SKJULT.sub(" ", str(tekst or "")[:20000])))).strip())  # &aelig; → æ
+
+
+_LINJE = re.compile(r"<br\s*/?>|</(?:p|div|ul|ol|tr|h[1-6])\s*>", re.I)
+_PUNKT = re.compile(r"<li\b[^>]*>", re.I)
+_FED = re.compile(r"</?(?:b|strong)\b[^>]*>", re.I)
+_TOMME_LINJER = re.compile(r"\n\s*\n\s*(?:\n\s*)+")
+
+
+def _rette_tegn(t: str) -> str:
+    """UTF-8 læst som Latin-1 ("Ã¦" for "æ") rettes tilbage – ellers urørt."""
+    if "Ã" not in t and "Â" not in t:
+        return t
+    try:
+        return t.encode("latin-1").decode("utf-8")
+    except UnicodeError:
+        return t
+
+
+def formateret(tekst: object) -> str:
+    """HTML → tekst med linjeskift, punkter og **fed** (ugenoter, huskeliste). Panelet viser **…** som fed – efter escaping, så intet HTML slipper ind."""
+    t = _SKJULT.sub(" ", str(tekst or "")[:20000]).replace("*", "")
+    t = _FED.sub("**", _PUNKT.sub("\n• ", _LINJE.sub("\n", t)))
+    t = _rette_tegn(html.unescape(_TAG.sub(" ", t)))
+    linjer = [re.sub(r"[ \t\r\f\v\xa0]+", " ", l).strip() for l in t.split("\n")]
+    t = _TOMME_LINJER.sub("\n\n", "\n".join(linjer)).strip()
+    return re.sub(r"\*\*\s*\*\*", "", t)  # tom fed (fx <b></b>)
 
 
 def ja(v: object) -> bool:
@@ -414,8 +441,8 @@ def ferie_paamind(f: dict, mindet: list[str], i_dag: date, varsel: int) -> str |
 TOM = ("not available", "min uddannelse opgaver not available", "")
 
 
-def _tekst(v: object, maks: int = 1500) -> str:
-    t = ren(v)
+def _tekst(v: object, maks: int = 2500) -> str:
+    t = formateret(v)
     return "" if t.lower() in TOM or "har ingen påmindelser" in t.lower() else t[:maks]
 
 

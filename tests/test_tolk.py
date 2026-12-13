@@ -229,3 +229,12 @@ assert tolk.samvaer_dage([{"summary": "x", "start": "2026-12-14", "end": "2026-1
 t = tolk.samvaer_tillad
 assert t("altid", False, False) and not t("mine", False, True) and t("mine_foer", False, True) and t("mine", None, False) and not t("mine_foer", False, None)
 print("test_tolk: ok (delebørn)")
+
+# ugenoter: ÆØÅ som HTML-koder eller forkert tegnsæt, og formateringen bevares (linjer, punkter, **fed**)
+assert tolk.ren("Husk gr&oslash;nne &aelig;bler og &Aring;-tur") == "Husk grønne æbler og Å-tur"
+assert tolk.ren("Ã¦blerne pÃ¥ bÃ¥den") == "æblerne på båden"
+f = tolk.formateret("<p><strong>Mandag:</strong> Sk&oslash;n tur</p><ul><li>Madpakke</li><li>Gummist&oslash;vler</li></ul>"
+                    "<p>&nbsp;</p><p></p><div>Hilsen <b></b>Anne</div><script>ond()</script>")
+assert f == "**Mandag:** Skøn tur\n\n• Madpakke\n• Gummistøvler\n\nHilsen Anne", repr(f)
+assert tolk.skole({"ugeplan": "<p>Linje 1</p><p>&AElig;ble</p>"}, date(2026, 12, 14))["ugeplan"] == "Linje 1\nÆble"
+print("test_tolk: ok (ugenoter)")

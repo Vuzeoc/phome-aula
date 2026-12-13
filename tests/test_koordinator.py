@@ -494,13 +494,13 @@ async def main():
 
     # --- skole: ugeplan, opgaver, skolemad + ugens overblik ---
     sk = panel(hass)["skole"]
-    assert sk == {"Ida": {"ugeplan": "Mandag: idræt", "opgaver": [{"titel": "Læs s. 10", "dato": "2026-12-15", "fag": "Dansk", "indhold": "x"}],
+    assert sk == {"Ida": {"ugeplan": "Mandag: **idræt**", "opgaver": [{"titel": "Læs s. 10", "dato": "2026-12-15", "fag": "Dansk", "indhold": "x"}],
                           "skolemad": "Lasagne"}}, sk
     nulstil()
     AI["resume"] = {"resume": "Idræt mandag.", "husk": "Idrætstøj mandag"}
     r = await a.ugens_overblik(tvang=True)
     assert r["tekst"] == "Idræt mandag." and KALD["notify"][0][1] == "Ugen for Ida", (r, KALD["notify"])
-    assert "Mandag: idræt" in KALD["ai"][0]["instructions"]
+    assert "Mandag: **idræt**" in KALD["ai"][0]["instructions"]
 
     # --- funktioner slået fra: intet sker ---
     hass.config_entries.async_update_entry(entry, options=entry.options | {"funktioner": ["beskeder"]})

@@ -1,5 +1,7 @@
 // PHome Aula – sidepanelet. Data hentes med websocket-kommandoen phome_aula/data, når sensor.phome_aula ændrer sig; følger Home Assistants tema.
 const E = "sensor.phome_aula";
+// ugenoter/huskeliste: **fed** fra Aula bliver fed – efter esc, så teksten aldrig kan indsætte HTML
+const fmt = (s) => esc(s).replace(/\*\*([^*\n]+?)\*\*/g, "<b>$1</b>");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const plusDage = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
@@ -323,9 +325,9 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
     const skole = Object.entries(a.skole || {}).map(([navn, sk]) =>
       `<div class="kort${bf(navn)}">${hoved(flere ? rund(navn) : ikon("bog"), "Skole · " + esc(navn))}${sk.skolemad ? `<p><b>Skolemad i dag:</b> ${esc(sk.skolemad)}</p>` : ""}${(sk.opgaver || []).length
         ? `<p><b>Lektier og opgaver</b></p>` + sk.opgaver.map((o) => `<div class="op raek"><span>${esc(o.titel)}${o.fag ? ` <span class="mut">· ${esc(o.fag)}</span>` : ""}</span><span class="mut">${esc(o.dato ? kortDato(o.dato) : "")}</span></div>`).join("") : ""}${sk.huskeliste
-        ? `<div class="husk"><b>Huskeliste:</b> ${esc(sk.huskeliste)}</div>` : ""}${sk.ugeplan
-        ? `<details style="margin-top:8px"><summary><b>Ugeplan</b></summary><p style="font-size:13px;white-space:pre-line">${esc(sk.ugeplan)}</p></details>` : ""}${sk.ugeplan_naeste
-        ? `<details><summary><b>Næste uges plan</b></summary><p style="font-size:13px;white-space:pre-line">${esc(sk.ugeplan_naeste)}</p></details>` : ""}</div>`);
+        ? `<div class="husk" style="white-space:pre-line"><b>Huskeliste:</b> ${fmt(sk.huskeliste)}</div>` : ""}${sk.ugeplan
+        ? `<details style="margin-top:8px"><summary><b>Ugeplan</b></summary><p style="font-size:13px;white-space:pre-line">${fmt(sk.ugeplan)}</p></details>` : ""}${sk.ugeplan_naeste
+        ? `<details><summary><b>Næste uges plan</b></summary><p style="font-size:13px;white-space:pre-line">${fmt(sk.ugeplan_naeste)}</p></details>` : ""}</div>`);
     if (skole.length) h += `<div class="boern bred">${skole.join("")}</div>`;
     if (a.uge && a.uge.tekst) h += `<div class="kort a2">${hoved(ikon("liste"), "Ugens overblik", esc(kortDato(a.uge.dato)))}<p>${esc(a.uge.tekst)}</p>${a.uge.husk ? `<div class="husk"><b>Husk:</b> ${esc(a.uge.husk)}</div>` : ""}</div>`;
 
