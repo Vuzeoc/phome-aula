@@ -96,8 +96,9 @@ AI er valgfri. Uden AI virker det meste stadig – kun det, der kræver, at en t
 
 ## Installation
 
-**Trin for trin med billeder: [Installationsguide](docs/INSTALLATION.md).** PHome Aula kræver
+**Trin for trin med billeder: [Installationsguide](docs/INSTALLATION.md).** Til Aula kræver PHome Aula
 [Aula-integrationen](https://github.com/scaarup/aula) (scaarup) – den logger ind i Aula med jeres MitID; PHome Aula bygger oven på den.
+Bruger I kun ForældreIntra, er den ikke nødvendig.
 
 1. Installér **Aula** og sæt den op.
 2. Installér **PHome Aula** fra Markedspladsen (HACS) og genstart Home Assistant.
@@ -112,7 +113,7 @@ nævne andre børn. Vil I ikke sende teksterne til en AI-tjeneste, så vælg en 
 stadig korte beskeder om nye Aula-beskeder, ferie og helligdage, og panelet viser komme/gå.
 
 Valgfrit kan I slå **Skjul navne for AI'en** til (standard fra). Så erstattes kendte navne skrevet med stort – jeres børn, afsenderen, navnene i
-felterne Ignorér afsendere og Må hente, og klassekammerater fra Aulas fødselsdagskalender – samt telefonnumre (8 cifre i træk, +45-numre eller efter tlf./mobil/ring/sms) og e-mails med
+felterne Ignorér afsendere og Må hente, og klassekammerater fra Aulas fødselsdagskalender – samt telefonnumre (8 cifre i træk, også med mellemrum som 22 33 44 55, og +45-numre) og e-mails med
 pladsholdere, og CPR-numre fjernes, før teksten sendes. Navnene sættes tilbage i beskeder og kalender. Det er ikke fuld
 anonymisering: ukendte navne (fx vikarer og børn i andre klasser), stue og institution sendes stadig, og resuméerne kan blive lidt
 mindre præcise. Idéen kommer fra DKAnord.

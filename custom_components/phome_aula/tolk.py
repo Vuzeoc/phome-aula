@@ -18,8 +18,13 @@ MAKS_SKEMA = 12  # flere skemalektioner end dette på 30 dage kopieres ikke (vil
 
 
 def ren(tekst: object) -> str:
-    """HTML → én linje tekst."""
-    return _MELLEMRUM.sub(" ", _TAG.sub(" ", _SKJULT.sub(" ", str(tekst or "")))).strip()
+    """HTML → én linje tekst. Loft på input: regexerne er langsomme på lange tekster med mange '<'."""
+    return _MELLEMRUM.sub(" ", _TAG.sub(" ", _SKJULT.sub(" ", str(tekst or "")[:20000]))).strip()
+
+
+def ja(v: object) -> bool:
+    """AI'ens ja/nej-felt – også "Ja", " ja " og true."""
+    return v is True or str(v or "").strip().lower() in ("ja", "yes", "true")
 
 
 def foedselsdag(tekst: str) -> bool:
@@ -49,26 +54,26 @@ def titel(fornavn: str, navn: str) -> str:
 def events(raa: object, boern: list[dict], i_dag: date, uden_foedselsdage: bool) -> list[dict]:
     """AI'ens events_json → gyldige aftaler (dato -1..120 dage frem, højst 4). Ugyldigt svar → []."""
     try:
-        liste = json.loads(raa) if isinstance(raa, str) else []
+        liste = json.loads(raa) if isinstance(raa, str) else raa if isinstance(raa, list) else []
     except ValueError:
         return []
     fornavne = {b["fornavn"].lower(): b["fornavn"] for b in boern}
     ud = []
     for e in liste if isinstance(liste, list) else []:
-        if not isinstance(e, dict) or not str(e.get("titel") or "").strip():
+        if not isinstance(e, dict) or not ai_tekst(e.get("titel"), 80):
             continue
         try:
             dag = date.fromisoformat(str(e.get("dato", "")))
         except ValueError:
             continue
-        navn = str(e["titel"]).strip()[:80]
+        navn = ai_tekst(e["titel"], 80)  # titel og medbring vises og skrives i kalenderen: uden links ligesom resten
         if not 0 <= (dag - i_dag).days <= 120 or (uden_foedselsdage and FOEDSELSDAG.search(navn)):
             continue
         start, slut = _kl(e.get("start")), _kl(e.get("slut"))
         barn = fornavne.get(str(e.get("barn") or "").strip().lower()) or (boern[0]["fornavn"] if len(boern) == 1 else "")
         ud.append({"titel": navn, "dato": dag.isoformat(), "start": start, "slut": slut if start else "",
                    "hele_dagen": e.get("hele_dagen", not start) in (True, "true", "True") or not start,
-                   "medbring": str(e.get("medbring") or "").strip()[:200], "barn": barn})
+                   "medbring": ai_tekst(e.get("medbring"), 200), "barn": barn})
     return ud[:MAKS_EVENTS]
 
 
@@ -146,17 +151,17 @@ def _start(e: dict) -> tuple[str, str]:
 
 def aftaler(evs: list[dict], fornavne: list[str], maks: int = 60) -> list[dict]:
     """Kalenderens aftaler for børnene (navnet i titlen) → panelets liste."""
-    m = [f.lower() for f in fornavne]
+    ord_ = {f: re.compile(rf"(?<!\w){re.escape(f)}(?!\w)", re.I) for f in fornavne}  # "Bo" ikke i "Bowling", "Ida" ikke i "Frida"
     ud = []
     for e in sorted(evs, key=lambda x: str(x.get("start", ""))):
         s = str(e.get("summary") or "")
-        if not any(f in s.lower() for f in m) or "🎂" in s:
+        if "🎂" in s or not (hvem := [f for f, r in ord_.items() if r.search(s)]):
             continue
         dato, tid = _start(e)
         navn = s
         for f in fornavne:
             navn = navn.replace(f"{f} · ", "")
-        ud.append({"dato": dato, "tid": tid, "navn": navn.strip(), "medbring": medbring(e.get("description"))})
+        ud.append({"dato": dato, "tid": tid, "navn": navn.strip(), "medbring": medbring(e.get("description")), "barn": hvem[0]})
     return ud[:maks]
 
 
@@ -196,9 +201,9 @@ def slags(grupper: str, boern: list[dict]) -> str:
 
 
 def nye_opslag(poster: list[dict], set_ids: list[str], foerste: bool, i_dag: date, maks: int = 5) -> list[dict]:
-    """Ubehandlede opslag (ældste først). Første kørsel: kun dagens – ældre markeres som set."""
-    return [p for p in reversed(poster) if p["id"] not in set_ids and p["tekst"]
-            and (not foerste or p["tid"][:10] == i_dag.isoformat())][:maks]
+    """Ubehandlede opslag (ældste først). Første kørsel: kun dagens; ellers kun i dag og i går (fx nyt barn eller opslag slået til senere)."""
+    fra = i_dag.isoformat() if foerste else (i_dag - timedelta(days=1)).isoformat()
+    return [p for p in reversed(poster) if p["id"] not in set_ids and p["tekst"] and p["tid"][:10] >= fra][:maks]
 
 
 def husk_ids(set_ids: list[str], poster: list[dict]) -> list[str]:
@@ -421,7 +426,7 @@ def skole(a: dict, i_dag: date) -> dict:
         if t := _tekst(a.get(k)):
             ud[n] = t
     opg = []
-    for o in (a.get("mu_opgaver_data") or []) + (a.get("mu_opgaver_next_data") or []):
+    for o in [x for k in ("mu_opgaver_data", "mu_opgaver_next_data") if isinstance(a.get(k), list) for x in a[k]]:
         if isinstance(o, dict) and o.get("titel"):
             fag = o.get("fag")
             opg.append({"titel": ren(o["titel"])[:120], "dato": str(o.get("dato") or "")[:10],
@@ -480,7 +485,11 @@ def json_svar(tekst: object, struktur: dict) -> dict | None:
 
 def ai_tekst(v: object, n: int) -> str:
     """AI'ens tekst, før den sendes eller vises: uden links (kan være phishing fra en narret AI) og beskåret."""
-    return re.sub(r"https?://\S+|www\.\S+", "", str(v or "")).strip()[:n]
+    return _LINK.sub("", str(v or "")).strip()[:n]
+
+
+# links – også nøgne domæner som "snyd.dk/login" (en narret AI kan sende forældrene videre)
+_LINK = re.compile(r"https?://\S+|www\.\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:dk|com|net|org|io|info|eu|de|se|no|ly|me|app|link|xyz|top|site|online|shop)\b(?:/\S*)?", re.I)
 
 
 # ---------- skjul navne og numre for AI'en (valgfrit) ----------
@@ -524,7 +533,9 @@ def skjul(tekst: str, boern: list[str], navne: list[str], undtag: set[str] = fro
 
     boern = med_fornavn(boern)
     alle = {n: "BARN" for n in boern if n} | {n: "NAVN" for n in med_fornavn(navne) if n and n not in boern}
-    alle = {n: s for n, s in alle.items() if len(n) > 1 and n[0].isupper() and not set(n.split()) & undtag}
+    # shortcut: et navn på ét ord, der også står i promptens faste tekst (fx "Tom"), skjules ikke; hele navne ("Tom Hansen") skjules altid –
+    # helt rent kræver, at datafelterne skjules, før prompten samles
+    alle = {n: s for n, s in alle.items() if len(n) > 1 and n[0].isupper() and n not in undtag}
     if alle:
         mønster = re.compile(r"(?<![\w])(" + "|".join(re.escape(n) for n in sorted(alle, key=len, reverse=True)) + r")(?=s?(?!\w))")
 
@@ -541,10 +552,13 @@ def genskab(svar: dict, kort: dict[str, str]) -> dict | None:
     (AI'en har ændret eller fundet på dem) – så bruges reserven, og intet ukendt navn når frem."""
     ud: dict = {}
     for k, v in svar.items():
+        def udstedt(m: re.Match) -> str | None:
+            return t if (t := f"[{m.group(1).upper()}_{int(m.group(2))}]") in kort else None
+        tjek = _TOKEN.sub(lambda m: "" if udstedt(m) else m.group(), v) if isinstance(v, str) else str(v)  # (andet end tekst sættes ikke tilbage)
+        if _REST.search(tjek):  # tjekkes før navnene sættes ind: en e-mail som "navn_1@…" er ikke en opfundet pladsholder
+            return None
         if isinstance(v, str):
             f = (lambda s: json.dumps(s, ensure_ascii=False)[1:-1]) if k == "events_json" else (lambda s: s)
-            v = _TOKEN.sub(lambda m: f(kort[t]) if (t := f"[{m.group(1).upper()}_{int(m.group(2))}]") in kort else m.group(), v)
-        if _REST.search(v if isinstance(v, str) else str(v)):
-            return None
+            v = _TOKEN.sub(lambda m: f(kort[t]) if (t := udstedt(m)) else m.group(), v)
         ud[k] = v
     return ud

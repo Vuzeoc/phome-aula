@@ -175,7 +175,7 @@ async def main():
     assert entry.data == {"voksne": [900]} and entry.options["boern"][0]["fornavn"] == "Ida" and entry.options["boern"][0]["gruppe"] == "Mariehønen"
     await vent(hass)
     a = entry.runtime_data
-    assert a.t["fp"] and not KALD["ai"], "den gamle besked ved installation må ikke behandles"
+    assert a.t["fps"] and not KALD["ai"], "den gamle besked ved installation må ikke behandles"
     assert hass.states.get("sensor.phome_aula") is not None
     r2 = await flow(hass)
     assert r2["type"] == "abort" and r2["reason"] == "single_instance_allowed", r2
@@ -204,6 +204,20 @@ async def main():
     await ny_besked(hass, "Svar", "Anne Test Jensen", "Tak")
     await ny_besked(hass, "Tom", "Pædagog A", "")
     assert not KALD["ai"] and not KALD["notify"], KALD
+    # audit: A → B → A (den ældre ulæste bliver "seneste" igen) behandles ikke igen
+    await ny_besked(hass, "Andet", "Pædagog C", "Noget andet")
+    n = len(KALD["ai"])
+    await ny_besked(hass, "Tur", "Pædagog A", "Vi skal i <b>skoven</b> i morgen")
+    assert len(KALD["ai"]) == n == 1, KALD["ai"]
+    # audit: en besked, der kom mens vi ikke lyttede (genstart), behandles ved start
+    a.t["fps"].remove(a._fp())  # (som om den aldrig blev set)
+    await a._ny_besked(hass.states.get("binary_sensor.aula_aulamessage"))
+    assert len(KALD["ai"]) == 2 and "skoven" in KALD["ai"][-1]["instructions"]
+    # audit: en fejl i sensorens data stopper ikke beskeder
+    a.lyttere.append(lambda: 1 / 0)
+    a.meld()
+    a.lyttere.pop()
+    nulstil()
 
     # irrelevant → ingen besked og heller ingen (ny) aftale i kalenderen – en narret AI kan ikke lægge aftaler ind lydløst
     foer = AI["besked"]["events_json"]
@@ -253,6 +267,10 @@ async def main():
     # også et opslag får en kort besked ved pladsholderfejl (ellers var det tabt: det er allerede markeret som set)
     nulstil()
     POSTER.insert(0, post(77, "Hastende", "Vi lukker kl. 12 i dag", NU[0]))
+    AI["fejl"] = True  # audit: AI'en svarer ikke → opslaget prøves igen næste gang (ikke tabt)
+    await a.hent_opslag()
+    assert "77" not in a.t["set_ids"] and not KALD["notify"]
+    AI["fejl"] = False
     await a.hent_opslag()
     assert [n[2] for n in KALD["notify"]] == ["Hastende: Vi lukker kl. 12 i dag"] * 2 and not KALD["opret"], KALD["notify"]
     POSTER.pop(0)

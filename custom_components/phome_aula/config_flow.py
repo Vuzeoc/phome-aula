@@ -8,7 +8,6 @@ import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import selector as sel
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
@@ -28,7 +27,7 @@ async def _find(hass: HomeAssistant) -> tuple[list[dict], list[int], list[str]] 
         return "aula_mangler"
     try:
         r = await hass.services.async_call(AULA, "api_call", {"uri": "?method=profiles.getProfilesByLogin"}, blocking=True, return_response=True)
-    except (HomeAssistantError, ValueError, vol.Invalid):
+    except Exception:  # noqa: BLE001 – fx netværksfejl fra Aula-integrationen: en forståelig fejl i stedet for "Ukendt fejl"
         return "aula_svarer_ikke"
     boern, voksne, navne = tolk.profiler(r)
     return (boern, voksne, navne) if boern else "ingen_boern"
@@ -241,7 +240,7 @@ class Indstillinger(_Steder, OptionsFlow):
                 r = await _intra_find(self.hass, user_input | {"adgangskode": user_input.get("adgangskode") or gemt.get("adgangskode", "")})
                 if not isinstance(r, str):
                     self._intra, self._intra_boern = r
-                    if hasattr(a, "intra_ok"):
+                    if hasattr(a, "intra_ok") and r[0] == gemt:  # kun når det afprøvede login er det gemte (ellers ved gem → genindlæsning)
                         await a.intra_ok()  # login virker igen: stop og reparation ophæves med det samme
                     return await self.async_step_valg()
                 fejl = {"base": r}
@@ -264,7 +263,10 @@ class Indstillinger(_Steder, OptionsFlow):
                 {CONF_VOKSNE: self._voksne} if self._voksne else {})
             if not fejl:
                 return await self.async_step_ikoner()
-        return self.async_show_form(step_id="valg", data_schema=_schema(self.hass, boern, dict(self.config_entry.options)), errors=fejl)
+        start = dict(self.config_entry.options) | (user_input or {})  # en fejl i formularen nulstiller ikke det, der er tastet
+        if user_input is not None:
+            start[CONF_BOERN] = [b for b in boern if str(b["id"]) in user_input.get(CONF_BOERN, [])]
+        return self.async_show_form(step_id="valg", data_schema=_schema(self.hass, boern, start), errors=fejl)
 
     async def async_step_ikoner(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Én emoji pr. barn (feltet hedder barnets navn). Forslaget gættes ud fra stuen; tomt felt = forbogstavet."""

@@ -60,8 +60,24 @@ assert "Ida · Emma 5 år" in [x["summary"] for x in tolk.synk_nye(aula, barn_fo
 af = tolk.aftaler([{"summary": "Ida · Skovtur", "start": "2026-12-15T09:00:00+01:00", "description": "Medbring: Madpakke. Fra Aula (auto) - x"},
                    {"summary": "Tandlæge Mor", "start": "2026-12-15"}, {"summary": "Ida 🎂", "start": "2026-12-16"},
                    {"summary": "Ida · Lukkedag", "start": "2026-12-14"}], ["Ida"])
-assert af == [{"dato": "2026-12-14", "tid": "Hele dagen", "navn": "Lukkedag", "medbring": ""},
-              {"dato": "2026-12-15", "tid": "09.00", "navn": "Skovtur", "medbring": "Madpakke"}], af
+assert af == [{"dato": "2026-12-14", "tid": "Hele dagen", "navn": "Lukkedag", "medbring": "", "barn": "Ida"},
+              {"dato": "2026-12-15", "tid": "09.00", "navn": "Skovtur", "medbring": "Madpakke", "barn": "Ida"}], af
+# ordgrænse: "Bo" er ikke "Bowling", "Ida" er ikke "Frida"; barnet sættes, så panelet kan vise hvis aftale det er
+af = tolk.aftaler([{"summary": "Bowling med arbejdet", "start": "2026-12-15"}, {"summary": "Frida til tandlæge", "start": "2026-12-15"},
+                   {"summary": "Bo · Svømning", "start": "2026-12-15"}], ["Ida", "Bo"])
+assert [(x["navn"], x["barn"]) for x in af] == [("Svømning", "Bo")], af
+# links renses også i aftalers titel og medbring – også nøgne domæner
+ev = tolk.events('[{"titel": "Betal på https://snyd.dk/betal", "dato": "2026-12-15", "medbring": "Log ind på snyd.dk/login"}]',
+                 [{"fornavn": "Ida"}], date(2026, 12, 14), False)
+assert "snyd" not in json.dumps(ev) and ev[0]["titel"] == "Betal på", ev
+assert tolk.events([{"titel": "Skovtur", "dato": "2026-12-15"}], [{"fornavn": "Ida"}], date(2026, 12, 14), False)[0]["titel"] == "Skovtur"  # liste
+assert tolk.ja("Ja") and tolk.ja(" ja ") and tolk.ja(True) and not tolk.ja("nej") and not tolk.ja(None)
+assert tolk.skole({"mu_opgaver_data": "tekst i stedet for liste"}, date(2026, 12, 14)) == {}
+assert len(tolk.ren("<" * 100000)) <= 20000
+# Skjul navne: hele navne skjules, selv om fornavnet står i prompten; en e-mail som navn_1@ er ikke en opfundet pladsholder
+t, k = tolk.skjul("Hilsen Tom Hansen", [], ["Tom Hansen"], {"Tom"})
+assert "Hansen" not in t, t
+assert tolk.genskab({"resume": "Skriv til [MAIL_1]"}, {"[MAIL_1]": "navn_1@skole.dk"}) == {"resume": "Skriv til navn_1@skole.dk"}
 
 # opslag
 svar = {"data": {"posts": [
@@ -180,7 +196,7 @@ assert tolk.kammerat("Ida: 🎂 Bo Hansen (11)") == "Bo Hansen" and tolk.kammera
 assert tolk.genskab({"resume": "[barn_1] og [NAVN 2] og [BARN\\_1]"}, k) == {"resume": "Ida og Hans og Ida"}
 assert all(tolk.genskab({"resume": r}, k) is None for r in ("[NAVN]", "[BARN 9]", "BARN\\_1")) and tolk.genskab({"x": ["[NAVN_1]"]}, k) is None
 # navne, der står i promptens faste tekst, skjules aldrig; +45-numre; CPR kun med bindestreg eller i træk; "151226 0900" er ikke CPR
-assert tolk.skjul("Tom og AULA Holm", [], ["Tom", "AULA Holm"], {"Tom", "AULA"}) == ("Tom og AULA Holm", {})
+assert tolk.skjul("Tom og AULA Holm", [], ["Tom", "AULA Holm"], {"Tom", "AULA"}) == ("Tom og [NAVN_1]", {"[NAVN_1]": "AULA Holm"})
 assert tolk.skjul("Ring +45 1234 5678 d. 151226 0900", [], [])[0] == "Ring [TLF_1] d. 151226 0900"
 
 # navn efter et klokkeslæt skjules; telefon med mellemrum overalt; "uge 48 49 50 51 52" er ikke et nummer

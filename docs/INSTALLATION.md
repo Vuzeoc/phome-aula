@@ -6,7 +6,7 @@ Guiden tager dig fra en tom Home Assistant til PHome Aula med børn, telefoner o
 Billederne er taget i en test-Home Assistant med opdigtede børn (Ida i børnehave og Bo i skole). Det, du skal trykke på, er
 markeret med rødt.
 
-> **PHome Aula kræver Aula-integrationen.** PHome Aula logger ikke selv ind i Aula. Det gør den gratis
+> **Til Aula kræver PHome Aula Aula-integrationen** (bruger I kun ForældreIntra, kan I springe afsnit 2 over). PHome Aula logger ikke selv ind i Aula. Det gør den gratis
 > [Aula-integration af scaarup](https://github.com/scaarup/aula), som henter jeres data med jeres MitID. PHome Aula bygger
 > oven på den og læser beskeder, opslag, ferie og skole for jer. **Installér og sæt Aula op først (afsnit 2)** – ellers stopper
 > PHome Aula med beskeden *"Aula-integrationen er ikke installeret eller ikke startet"*.
@@ -22,7 +22,7 @@ markeret med rødt.
 **Indhold**
 
 1. [Før du starter](#1-før-du-starter)
-2. [Aula-integrationen (påkrævet)](#2-aula-integrationen-påkrævet)
+2. [Aula-integrationen (påkrævet for Aula)](#2-aula-integrationen-påkrævet-for-aula)
 3. [Installér PHome Aula](#3-installér-phome-aula)
 4. [Sæt en AI op (valgfri)](#4-sæt-en-ai-op-valgfri)
 5. [Tilføj PHome Aula](#5-tilføj-phome-aula)
@@ -39,7 +39,7 @@ markeret med rødt.
 | | |
 |---|---|
 | **Home Assistant** | 2026.11 eller nyere (Home Assistant OS, Container eller Core). |
-| **Aula-integrationen** | [scaarup/aula](https://github.com/scaarup/aula), logget ind som forælder med MitID. **Påkrævet** (afsnit 2). |
+| **Aula-integrationen** | [scaarup/aula](https://github.com/scaarup/aula), logget ind som forælder med MitID. **Påkrævet for Aula** (afsnit 2) – ikke ved kun ForældreIntra. |
 | **En AI** (valgfrit) | En integration, der giver en *AI Task*-entitet (`ai_task.…`), fx Google Gemini, OpenAI eller en lokal model (Ollama). Se [hvad der virker uden AI](../README.md#uden-ai). |
 | **Telefoner** (valgfrit) | Home Assistant-appen (Companion) på de telefoner, der skal have beskeder. Appens placering bruges også af afhentningsvagten. |
 | **En kalender** (valgfrit) | Fx *Lokal kalender*, Google eller CalDAV, hvis aktiviteter skal skrives i kalenderen. |

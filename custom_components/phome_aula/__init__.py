@@ -2,7 +2,6 @@
 Bygger oven på Aula-integrationen (scaarup/aula) og bruger kun dens entiteter og tjenesten aula.api_call."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import voluptuous as vol
@@ -13,8 +12,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import ConfigEntryNotReady, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from .const import AULA, CONF_KILDER, DOMAIN
 from .koordinator import Aula
@@ -65,7 +66,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    if "aula" in (entry.data | entry.options).get(CONF_KILDER, ["aula"]) and not hass.services.has_service(AULA, "api_call"):  # Aula ikke startet (endnu)
+    # Aula ikke startet (endnu) – med begge systemer kører ForældreIntra videre, og Aula-kaldene giver bare intet, til Aula er oppe
+    if (entry.data | entry.options).get(CONF_KILDER, ["aula"]) == ["aula"] and not hass.services.has_service(AULA, "api_call"):
         raise ConfigEntryNotReady(translation_domain=DOMAIN, translation_key="aula_mangler")
     a = Aula(hass, entry)
     await a.start()
@@ -83,7 +85,7 @@ async def _panel(hass: HomeAssistant) -> None:
     if not hass.data.get(STI):
         await hass.http.async_register_static_paths([StaticPathConfig(STI, str(HER / "www"), cache_headers=False)])
         hass.data[STI] = True
-    version = json.loads(await hass.async_add_executor_job((HER / "manifest.json").read_text, "utf-8"))["version"]
+    version = (await async_get_integration(hass, DOMAIN)).version
     frontend.async_remove_panel(hass, PANEL, warn_if_unknown=False)
     await panel_custom.async_register_panel(hass, frontend_url_path=PANEL, webcomponent_name="phome-aula-panel", sidebar_title="Aula",
                                             sidebar_icon="mdi:school-outline", module_url=f"{STI}/phome-aula-panel.js?v={version}", config={})
@@ -94,8 +96,8 @@ async def _genindlaes(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    entry.runtime_data.stoppet = True  # kørsler, der stadig er i gang, sender og gemmer ikke mere
-    async with entry.runtime_data._laas:  # noqa: SLF001 – en besked, der behandles, skal gøres færdig først
+    async with entry.runtime_data._laas:  # noqa: SLF001 – en besked, der behandles, gøres færdig (og sendes) først
+        entry.runtime_data.stoppet = True  # kørsler, der venter, sender og gemmer ikke mere – de tages igen ved næste start
         ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if ok and "frontend" in hass.config.components:
         frontend.async_remove_panel(hass, PANEL, warn_if_unknown=False)
@@ -106,3 +108,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Fjernet: glem behandlede beskeder/opslag, så en ny installation starter forfra."""
     await Store(hass, 1, f"{DOMAIN}.tilstand").async_remove()
+    for i in ("intra_login", "intra_forbindelse"):
+        ir.async_delete_issue(hass, DOMAIN, i)

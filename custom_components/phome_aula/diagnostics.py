@@ -13,7 +13,9 @@ from .const import (AULA, BESKED_SENSOR, CONF_AFHENTERE, CONF_IGNORER, CONF_KALE
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict:
-    a = entry.runtime_data
+    if (a := getattr(entry, "runtime_data", None)) is None:  # ikke indlæst (fx Aula mangler): det, der kan ses uden
+        return {"indlaest": False, "aula_api_call": hass.services.has_service(AULA, "api_call"),
+                "kilder": list((entry.data | entry.options).get("kilder", ["aula"]))}
     o = a.o
     besked = hass.states.get(BESKED_SENSOR)
     boern = []

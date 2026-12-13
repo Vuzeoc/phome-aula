@@ -233,7 +233,7 @@ class Klient:
         if isinstance(data, dict) and "Id" not in data:  # pakket ind, fx {"Messages": [...]}
             data = next((v for v in data.values() if isinstance(v, list)), data)
         liste = [d for d in (data if isinstance(data, list) else [data]) if isinstance(d, dict)]
-        self.diag["besked_noegler"] = sorted({k for d in liste for k in d})[:30]
+        self.diag["besked_noegler"] = sorted({k for d in liste for k in d if isinstance(k, str) and k.isidentifier() and len(k) <= 40})[:30]
         ud = []
         for d in liste:
             i = _id(d.get("Id"))

@@ -54,9 +54,9 @@ async def find(hass, navn: str, kommune: str) -> dict | None:  # kaldes højst �
         await asyncio.sleep(1.1)  # Nominatim: højst én forespørgsel i sekundet (også mellem institutioner)
         try:
             async with asyncio.timeout(15):
-                r = await session.get(URL, params={"q": q, "countrycodes": "dk", "format": "jsonv2", "limit": 10},
-                                      headers={"User-Agent": NAVN})
-                svar = await r.json(content_type=None) if r.status == 200 else None
+                async with session.get(URL, params={"q": q, "countrycodes": "dk", "format": "jsonv2", "limit": 10},
+                                       headers={"User-Agent": NAVN}) as r:
+                    svar = await r.json(content_type=None) if r.status == 200 else None
         except (TimeoutError, aiohttp.ClientError, ValueError) as e:
             _LOGGER.debug("PHome Aula: institutionen kunne ikke slås op: %r", e)
             return None
