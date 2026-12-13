@@ -25,7 +25,7 @@ den – indtil videre kun beskeder og stadig eksperimentel ([se nedenfor](#foræ
 Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal være slået til – resten er slået fra
 (standard: alt undtagen kopiering af Aula-kalendrene). Funktioner, institutionen ikke bruger, viser bare intet.
 
-- **Beskeder læst for jer** – en ny Aula-besked læses af den AI, I vælger. Er den relevant, får I et kort resumé og hvad I skal gøre
+- **Beskeder læst for jer** – en ny besked fra Aula (eller ForældreIntra) læses af den AI, I vælger. Er den relevant, får I et kort resumé og hvad I skal gøre
   ("Pak madpakke og drikkedunk"). Haster den (i dag/i morgen), får I en tidsfølsom besked.
 - **Aktiviteter i kalenderen** – ture, lukkedage, møder m.m. med dato skrives i den kalender, I vælger, med "Medbring: …". Står
   aftalen der allerede samme dag, oprettes den ikke igen.
@@ -36,18 +36,19 @@ Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal
 - **Komme/gå** – status lige nu og de planlagte komme- og hentetider for ugen.
 - **Ferie og lukkedage** – institutionens ferieanmodninger ("Dagene op til jul") med svarfrist og status (besvaret/mangler svar) og
   lukkedage. Mangler I at svare, får I en besked – og igen to dage før fristen. Selve svaret giver I i Aula.
-- **Helligdage og lukkedage** – besked kl. 18 dagen før en helligdag eller lukkedag ("I morgen: Kristi himmelfartsdag – børnehaven
+- **Helligdage og lukkedage** – besked kl. 18 dagen før en helligdag eller lukkedag ("I morgen: Kristi himmelfartsdag – Solsikken
   holder sandsynligvis lukket") og søndag for næste uge. Dage, hvor mange holder lukket eller har nødpasning (juleaften, mellem jul og
-  nytår, grundlovsdag, fredag efter Kristi himmelfart), får et "tjek om der er åbent". Aulas egne lukkedage går forrest. Ingen
-  beskeder i weekenden.
+  nytår, grundlovsdag, fredag efter Kristi himmelfart), får et "tjek om der er åbent". Aulas egne lukkedage går forrest. Almindelige
+  weekender nævnes ikke.
 - **Skole** – ugeplan, lektier/opgaver (Min Uddannelse), huskeliste og dagens skolemad, når skolen bruger dem – og et kort
   **ugens overblik** med AI søndag kl. 18.
 - **Farvetema** – vælg mellem tre farvetemaer til sidepanelet (Taskehuset, Solnedgang, Hav).
-- **Emoji pr. barn** – hvert barn får sin egen emoji i panelet, gættet ud fra stuens navn (Hjortestuen → 🦌, Mariehønen → 🐞).
-  Kan ændres under Indstillinger → PHome Aula → Ikoner.
-- **Kopiér Aula-kalendrene** – skema, ugeplan og samtaler kopieres til jeres kalender (store skemaer springes over). Standard fra.
-- **Fødselsdage** – fødselsdage fra Aula i kalenderen (kan slås fra).
-- **Tryg afhentning** – advarsel, hvis Aula siger, at barnet gik med en, der ikke står på jeres liste, eller hvis barnet stemples
+- **Emoji pr. barn** – barnet får en emoji i panelet, gættet ud fra stuens navn (Hjortestuen → 🦌, Mariehønen → 🐞). Passer intet,
+  vises forbogstavet. Kan ændres under Indstillinger → Enheder & tjenester → PHome Aula → tandhjulet (trinnet *Ikoner*).
+- **Kopiér Aula-kalendrene** – skema, ugeplan, samtaler og fødselsdage kopieres til jeres kalender (store skemaer springes over). Standard fra.
+- **Fødselsdage** – invitationer i beskeder skrives i kalenderen (kræver AI), og med Kopiér Aula-kalendrene kommer Aulas
+  fødselsdagskalender med. Slået fra: ingen fødselsdage i kalenderen.
+- **Tryg afhentning** – advarsel, hvis Aula siger, at barnet gik med en, der ikke står i feltet **Må hente** (tomt felt = ingen advarsel; skriv også jer selv), eller hvis barnet stemples
   ud, og ingen af jer har været ved institutionen de sidste 45 minutter. **Ingen zone skal oprettes:** institutionen slås op i
   OpenStreetMap ud fra navn og kommune fra Aula, og I bekræfter stedet på et kort under opsætningen.
 - **Sidepanel** – børnenes dag lige nu med tidslinje, dagens resumé (og "Lav resumé nu"), pak tasken i dag og i morgen, ulæst besked,
@@ -60,7 +61,7 @@ Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal
 
 ## Udseende
 
-Sidepanelet følger jeres Home Assistant-tema (lyst eller mørkt). Farvetemaet vælges under Indstillinger → PHome Aula.
+Sidepanelet følger jeres Home Assistant-tema (lyst eller mørkt). Farvetemaet vælges under Indstillinger → Enheder & tjenester → PHome Aula → tandhjulet.
 Hvert barn har sin egen farve overalt. Billederne viser opdigtede børn.
 
 | Tema | Lyst | Mørkt |
@@ -85,7 +86,7 @@ På telefonen har panelet Home Assistants menuknap (☰), så I kan komme videre
 
 - En AI-integration med en AI Task (bedst) eller en samtaleagent, fx Google Gemini, OpenAI eller en lokal model (Ollama) – se [Uden AI](#uden-ai).
 - Home Assistant-appen på telefonerne (beskeder og placering til afhentningsvagten).
-- En kalender (aktiviteter fra Aula).
+- En kalender (aktiviteter fra beskeder).
 
 ## Uden AI
 
@@ -107,10 +108,10 @@ AI er valgfri. Uden AI virker det meste stadig – kun det, der kræver, at en t
 Bruger I kun ForældreIntra, er den ikke nødvendig.
 
 1. Installér **Aula** og sæt den op (springes over ved kun ForældreIntra).
-2. Installér **PHome Aula** fra Markedspladsen (HACS) og genstart Home Assistant.
-3. **Indstillinger → Enheder og tjenester → Tilføj integration → PHome Aula.** Vælg skolens system (Aula, ForældreIntra eller begge). Børnene findes selv – vælg dem, og vælg
+2. Installér **PHome Aula** via Markedspladsen (HACS) – se guiden – og genstart Home Assistant.
+3. **Indstillinger → Enheder & tjenester → Tilføj integration → PHome Aula.** Vælg skolens system (Aula, ForældreIntra eller begge). Børnene findes selv – vælg dem, og vælg
    telefoner, kalender og AI.
-4. Se sidepanelet **Aula**. Når I er trygge ved det, I ser, så slå **Skyggetilstand** fra under integrationens indstillinger.
+4. Se sidepanelet **Aula**. Når I er trygge ved det, I ser, så slå **Skyggetilstand** fra under integrationens indstillinger (tandhjulet – tryk **Indsend** gennem alle trin, så det gemmes).
 
 ## Børnedata og privatliv
 
@@ -119,20 +120,22 @@ nævne andre børn. Vil I ikke sende teksterne til en AI-tjeneste, så vælg en 
 stadig korte beskeder om nye Aula-beskeder, ferie og helligdage, og panelet viser komme/gå.
 
 Valgfrit kan I slå **Skjul navne for AI'en** til (standard fra). Så erstattes kendte navne skrevet med stort – jeres børn, afsenderen, navnene i
-felterne Ignorér afsendere og Må hente, og klassekammerater fra Aulas fødselsdagskalender – samt telefonnumre (8 cifre i træk, også med mellemrum som 22 33 44 55, og +45-numre) og e-mails med
+felterne Spring afsendere over og Må hente, og klassekammerater fra Aulas fødselsdagskalender – samt telefonnumre (8 cifre i træk, også med mellemrum som 22 33 44 55, og +45-numre) og e-mails med
 pladsholdere, og CPR-numre fjernes, før teksten sendes. Navnene sættes tilbage i beskeder og kalender. Det er ikke fuld
 anonymisering: ukendte navne (fx vikarer og børn i andre klasser), stue og institution sendes stadig, og resuméerne kan blive lidt
 mindre præcise. Idéen kommer fra DKAnord.
 
-PHome Aula gemmer kun det, panelet viser (seneste resumé og behandlede opslag), lokalt i Home Assistant.
+PHome Aula gemmer kun lidt, og kun lokalt i Home Assistant: det, panelet viser (seneste resumé, ugens overblik og seneste
+vigtige besked), og hvad der allerede er behandlet eller sendt (id'er og tidspunkter – ikke teksten).
 
 - **Hvad AI'en får:** børnenes fornavne, institution og stue, beskedernes og opslagenes tekst med afsenderens navn og – med
-  Skole – ugeplan, opgaver og huskeliste. PHome Aula tilføjer aldrig selv efternavne, CPR, billeder, komme/gå-tider eller
-  position. Skjult tekst i beskeder sendes ikke, og fødselsdagsinvitationer sendes ikke, når
-  fødselsdage er slået fra.
+  Skole – ugeplan, opgaver og huskeliste. PHome Aula tilføjer aldrig selv børnenes efternavne, CPR, billeder, komme/gå-tider eller
+  position. Skjult tekst i beskeder sendes ikke. Er fødselsdage slået fra, sendes en besked eller et opslag om en fødselsdag ikke
+  enkeltvis til AI'en (dagens resumé får stadig alle dagens opslag).
 - **AI'en kan ikke styre jeres hjem:** teksten fra Aula markeres som data, AI'ens svar renses for links, og en samtaleagent,
   der må styre Home Assistant, kan ikke vælges. Bedst er en AI Task, som slet ikke kan styre noget.
-- **Fejlrapport:** under Indstillinger → PHome Aula → ⋮ → Download diagnostik får I en fil uden navne, beskeder og steder.
+- **Fejlrapport:** under Indstillinger → Enheder & tjenester → PHome Aula → ⋮ → Download diagnostik får I en fil uden navne,
+  beskeder og steder.
 - **Kun læsning i Aula:** PHome Aula læser fra Aula og ændrer aldrig noget dér – ingen svar på ferieanmodninger, ingen sygemelding,
   ingen ændrede komme/gå-tider.
 - **OpenStreetMap:** ved opsætningen af afhentningsvagten sendes kun institutionens navn og kommune til OpenStreetMap (Nominatim) –
@@ -141,7 +144,7 @@ PHome Aula gemmer kun det, panelet viser (seneste resumé og behandlede opslag),
 ## Delebørn (valgfrit)
 
 Bor et barn kun hos jer en del af tiden, kan PHome Aula holde sig til jeres dage. Det er slået fra, indtil I vælger det under
-**Indstillinger → PHome Aula → tandhjulet** (trinnet *Delebørn*). Vælger I ingen børn, er alt som før.
+**Indstillinger → Enheder & tjenester → PHome Aula → tandhjulet** (trinnet *Delebørn*). Vælger I ingen børn, er alt som før.
 
 **Hvornår er barnet hos jer?** Én af tre måder pr. barn:
 
@@ -166,16 +169,19 @@ vælger I **Aula**, **ForældreIntra** eller **begge**.
 
 - **Det virker:** nye ForældreIntra-beskeder læses af AI'en ligesom Aula-beskeder – kort besked på telefonen, aktiviteter i
   kalenderen og **Skjul navne** (hvis slået til). Uden AI: kort besked med afsender og første linjer.
-- **Det virker ikke (endnu):** ugeplan, lektier, opslag, dagens resumé, komme/gå, afhentningsvagt, ferie og lukkedage – de bygger på Aula.
+- **Det virker ikke (endnu):** ugeplan, lektier og ugens overblik, opslag, dagens resumé, komme/gå, afhentningsvagt, ferie og
+  lukkedage, helligdagsbeskeder og kopiering af kalendere – de kræver Aula.
+- **Panelet:** for ForældreIntra-børn vises seneste vigtige besked, pak tasken og ugens aftaler fra den kalender, I har valgt –
+  ingen ulæst besked og ingen status.
 - **Login:** skolens adresse (fx `minskole` for minskole.m.skoleintra.dk), brugernavn og adgangskode. UNI-Login og MitID virker ikke.
   Adgangskoden gemmes i Home Assistant og sendes kun til skolens egen ForældreIntra-adresse.
-- **Skånsomt:** beskeder hentes hvert 20. minut mellem kl. 6 og 20. PHome Aula sender aldrig noget til skolen, markerer
-  ikke selv beskeder som læst og udfylder aldrig formularer for jer. Om ForældreIntra af sig selv markerer en besked som læst, når
+- **Skånsomt:** beskeder hentes hvert 20. minut mellem kl. 6 og 20. Ud over selve login sender PHome Aula aldrig noget til
+  skolen, markerer ikke selv beskeder som læst og bekræfter aldrig kontaktoplysninger for jer. Om ForældreIntra af sig selv markerer en besked som læst, når
   den hentes, ved vi ikke endnu – meld gerne tilbage. Afviser ForældreIntra adgangskoden, stopper hentningen (så kontoen ikke spærres),
   og der kommer en reparation under Indstillinger.
 - **Ikke prøvet mod en rigtig skole af udvikleren.** Siderne er bygget efter, hvad andre åbne ForældreIntra-projekter beskriver, og
-  prøvet mod en simuleret skole. Virker det ikke, så opret et issue med **diagnostikken** (Indstillinger → Enheder og tjenester →
-  PHome Aula → ⋮ → Download diagnostik). Den viser kun tal og fejlkoder – aldrig adresse, brugernavn, navne eller beskeder.
+  prøvet mod en simuleret skole. Virker det ikke, så opret et issue med **diagnostikken** (Indstillinger → Enheder & tjenester →
+  PHome Aula → ⋮ → Download diagnostik). Den viser kun tal, indstillinger, komme/gå-status og fejlkoder – aldrig adresse, brugernavn, navne eller beskeder.
 
 ## Tjenester
 
@@ -192,14 +198,14 @@ vælger I **Aula**, **ForældreIntra** eller **begge**.
 
 - **Aula-beskeder:** Aula-integrationen viser kun den **seneste ulæste** besked og henter hvert 5. minut. Læser I beskeden i
   Aula-appen først, eller kommer to beskeder inden for 5 minutter, kan en besked blive overset. (ForældreIntra har ikke den
-  begrænsning – dér hentes alle nye beskeder.)
+  begrænsning – dér hentes de nye beskeder, højst 5 samtaler ad gangen.)
 - **Kalendere:** nogle kalendere (fx iCloud via CalDAV) lader ikke Home Assistant slette aftaler. Ret fejl i kalender-appen.
 - **Kun prøvet i lille skala:** udvikleren har ét børnehavebarn i Aula. Flere børn, skolefunktionerne (ugeplan, lektier,
   huskeliste, skolemad), lukkedage og afhentningsadvarslen fra Aula ("gik med") er bygget efter Aulas data og prøvet med
   opdigtede børn, men ikke i en rigtig familie med skolebørn. Meld gerne tilbage under Issues.
 - **ForældreIntra** er ikke prøvet mod en rigtig skole og giver kun beskeder (se [ForældreIntra](#forældreintra-eksperimentel)).
 - **Delebørn** er prøvet med opdigtede kalendere, endnu ikke med en rigtig samværskalender.
-- **Afhentningsvagten** kræver, at telefonerne melder deres placering til Home Assistant, og at placeringen er frisk, når I henter.
+- **Afhentningsvagten** bygger på Aulas Komme/gå og virker kun, hvor institutionen bruger det (typisk dagtilbud og SFO). Den kræver, at telefonerne melder deres placering til Home Assistant, og at placeringen er frisk, når I henter.
   Melder en telefon sjældent, kan der komme en falsk advarsel. Har I selv en zone ved institutionen, tæller den også.
 - **Skolefunktionerne** kræver, at de er slået til i Aula-integrationen (ugeplan, Min Uddannelse, skolemad).
 
@@ -219,7 +225,8 @@ ForældreIntra-delen er skrevet fra bunden, men bygger på, hvad andre har funde
 PHome Aula is an unofficial companion for the [Aula integration](https://github.com/scaarup/aula) (Danish school and day-care
 platform). It lets an AI of your choice read new Aula messages and posts, writes dated activities to a calendar, sends short
 notifications to your phones, makes a daily summary of the children's day, shows planned check-in times, holiday requests
-(with a reminder before the answer deadline), closed days and school data (weekly plan, homework, school meal), and warns about
+(with a reminder before the answer deadline), closed days, reminders before public holidays and school data (weekly plan, homework, school meal, a weekly overview on
+Sundays), and warns about
 unexpected pick-ups. Every feature can be turned on or off. PHome Aula only reads from Aula and never changes anything there. A sidebar panel
 shows the day at a glance. Shadow mode is on by default (no notifications or calendar entries until you turn it off; a chosen AI still reads the texts). A cloud AI
 receives the text of messages and posts (which can mention other children) – pick a local model or no AI if you prefer. The optional

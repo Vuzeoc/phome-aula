@@ -46,11 +46,11 @@
           "funktioner": "Choose what PHome Aula should do. Everything not chosen is off. Features marked AI need an AI below.",
           "notify": "Phones that get notifications (mobile app notify services).",
           "kalender": "Optional: calendar where activities from Aula are written (e.g. the family calendar).",
-          "ai_task": "Optional: AI task entity that reads messages and posts. Good to know: a cloud AI (e.g. Google Gemini or OpenAI) receives the text of messages and posts, which can also mention other children. If you prefer not to send the texts to an AI service, choose a local model (e.g. Ollama) or no AI. Without AI you only get short notifications, no calendar entries from texts and no daily summary. Choose an AI task (best) or a conversation agent. A conversation agent that may control Home Assistant could in principle be tricked by a message, so prefer an AI task or an agent without control. Empty list? Add an AI integration (e.g. Google Gemini, free).",
+          "ai_task": "Optional: AI task entity that reads messages and posts. Good to know: a cloud AI (e.g. Google Gemini or OpenAI) receives the text of messages and posts, which can also mention other children. If you prefer not to send the texts to an AI service, choose a local model (e.g. Ollama) or no AI. Without AI you only get short notifications, no calendar entries from texts and no daily summary. Choose an AI task (best) or a conversation agent. A conversation agent that may control Home Assistant cannot be chosen – a message could trick it. Empty list? Add an AI integration (e.g. Google Gemini, free).",
           "skjul_navne": "Optional (off by default). Before a text goes to the AI, known names written with a capital letter – your children, the sender, the names in the fields below and classmates from the Aula birthday calendar – and phone numbers (8 digits in a row, also spaced like 22 33 44 55, and +45 numbers) and e-mails are replaced with placeholders, and CPR numbers are removed. The names are put back in notifications and the calendar. Unknown names (e.g. substitutes or children in other classes), the group and the institution are still sent. Summaries can become a little less precise.",
           "resume_tid": "Earliest time the summary is sent (it waits for the day's posts until 17:30).",
           "ignorer": "Comma separated. Messages from senders containing one of these (e.g. your own names) are not handled.",
-          "afhentere": "Optional, comma separated. Alert if Aula says a child left with someone else (part of name is enough).",
+          "afhentere": "Optional, comma separated. Alert if Aula says a child left with someone not listed here (part of a name is enough). Include yourselves. Empty = no alert.",
           "personer": "Optional, for the pick-up guard. Empty = all persons in Home Assistant.",
           "tema": "The colours of the Aula panel.",
           "skygge": "Read and show everything, but send nothing and write nothing to calendars. Texts are still read by the AI, if one is chosen."
@@ -126,11 +126,11 @@
           "funktioner": "Choose what PHome Aula should do. Everything not chosen is off. Features marked AI need an AI below.",
           "notify": "Phones that get notifications (mobile app notify services).",
           "kalender": "Optional: calendar where activities from Aula are written (e.g. the family calendar).",
-          "ai_task": "Optional: AI task entity that reads messages and posts. Good to know: a cloud AI (e.g. Google Gemini or OpenAI) receives the text of messages and posts, which can also mention other children. If you prefer not to send the texts to an AI service, choose a local model (e.g. Ollama) or no AI. Without AI you only get short notifications, no calendar entries from texts and no daily summary. Choose an AI task (best) or a conversation agent. A conversation agent that may control Home Assistant could in principle be tricked by a message, so prefer an AI task or an agent without control. Empty list? Add an AI integration (e.g. Google Gemini, free).",
+          "ai_task": "Optional: AI task entity that reads messages and posts. Good to know: a cloud AI (e.g. Google Gemini or OpenAI) receives the text of messages and posts, which can also mention other children. If you prefer not to send the texts to an AI service, choose a local model (e.g. Ollama) or no AI. Without AI you only get short notifications, no calendar entries from texts and no daily summary. Choose an AI task (best) or a conversation agent. A conversation agent that may control Home Assistant cannot be chosen – a message could trick it. Empty list? Add an AI integration (e.g. Google Gemini, free).",
           "skjul_navne": "Optional (off by default). Before a text goes to the AI, known names written with a capital letter – your children, the sender, the names in the fields below and classmates from the Aula birthday calendar – and phone numbers (8 digits in a row, also spaced like 22 33 44 55, and +45 numbers) and e-mails are replaced with placeholders, and CPR numbers are removed. The names are put back in notifications and the calendar. Unknown names (e.g. substitutes or children in other classes), the group and the institution are still sent. Summaries can become a little less precise.",
           "resume_tid": "Earliest time the summary is sent (it waits for the day's posts until 17:30).",
           "ignorer": "Comma separated. Messages from senders containing one of these (e.g. your own names) are not handled.",
-          "afhentere": "Optional, comma separated. Alert if Aula says a child left with someone else (part of name is enough).",
+          "afhentere": "Optional, comma separated. Alert if Aula says a child left with someone not listed here (part of a name is enough). Include yourselves. Empty = no alert.",
           "personer": "Optional, for the pick-up guard. Empty = all persons in Home Assistant.",
           "tema": "The colours of the Aula panel.",
           "skygge": "Read and show everything, but send nothing and write nothing to calendars. Texts are still read by the AI, if one is chosen."
@@ -215,15 +215,15 @@
   "selector": {
     "funktioner": {
       "options": {
-        "beskeder": "Messages: AI reads new Aula messages, adds activities to the calendar and notifies you",
+        "beskeder": "Messages: AI reads new messages, adds activities to the calendar and notifies you",
         "opslag": "Posts: important posts from the school/kindergarten are sent to the phones (AI)",
         "resume": "Daily summary of the children's day (AI)",
         "fremmoede": "Check-in/out: status and planned arrival/pick-up times",
         "afhentning": "Pick-up guard: alert on an unknown pick-up person, or check-out while none of you were there",
         "ferie": "Holidays and closed days: vacation requests with reminder before the answer deadline",
-        "skole": "School: weekly plan, homework, reminder list, school meal + weekly overview on Sundays (AI)",
+        "skole": "School: weekly plan, homework, reminder list, school meal + weekly overview on Sundays (the overview needs AI)",
         "helligdage": "Public holidays and closed days: message the day before and on Sunday for next week (weekends are skipped)",
-        "synk": "Copy Aula calendars (schedule, weekly plan, meetings) to your calendar - some calendars (e.g. iCloud) cannot be cleaned from Home Assistant",
+        "synk": "Copy Aula calendars (schedule, weekly plan, meetings, birthdays) to your calendar - some calendars (e.g. iCloud) cannot be cleaned from Home Assistant",
         "foedselsdage": "Birthdays in the calendar"
       }
     },

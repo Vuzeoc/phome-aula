@@ -76,7 +76,7 @@ def panel_data(a) -> dict:
         "indstillinger": {"skygge": a.skygge, "ai": bool(o.get(CONF_AI)), "kalender": o.get(CONF_KALENDER),
                           "funktioner": [f for f in FUNKTIONER if a.har(f)], "resume": a.har("resume") and bool(o.get(CONF_AI)),
                           "resume_tid": str(o.get(CONF_RESUME_TID) or STANDARD_RESUME_TID)[:5], "ai_fejl": a.ai_fejl,
-                          "tema": o.get(CONF_TEMA) if o.get(CONF_TEMA) in TEMAER else TEMAER[0]},
+                          "tema": o.get(CONF_TEMA) if o.get(CONF_TEMA) in TEMAER else TEMAER[0], "aula": bool(a.aula)},
     })
 
 

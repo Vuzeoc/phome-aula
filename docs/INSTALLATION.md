@@ -8,8 +8,8 @@ markeret med rødt.
 
 > **Til Aula kræver PHome Aula Aula-integrationen** (bruger I kun ForældreIntra, kan I springe afsnit 2 over). PHome Aula logger ikke selv ind i Aula. Det gør den gratis
 > [Aula-integration af scaarup](https://github.com/scaarup/aula), som henter jeres data med jeres MitID. PHome Aula bygger
-> oven på den og læser beskeder, opslag, ferie og skole for jer. **Installér og sæt Aula op først (afsnit 2)** – ellers stopper
-> PHome Aula med beskeden *"Aula-integrationen er ikke installeret eller ikke startet"*.
+> oven på den og læser beskeder, opslag, ferie og skole for jer. **Installér og sæt Aula op først (afsnit 2)** – ellers er ForældreIntra
+> valgt på forhånd i første trin, og vælger du Aula, stopper PHome Aula med beskeden *"Aula-integrationen er ikke installeret eller ikke startet"*.
 
 **Kort fortalt – det skal du igennem:**
 
@@ -40,7 +40,7 @@ markeret med rødt.
 |---|---|
 | **Home Assistant** | 2026.11 eller nyere (Home Assistant OS, Container eller Core). |
 | **Aula-integrationen** | [scaarup/aula](https://github.com/scaarup/aula), logget ind som forælder med MitID. **Påkrævet for Aula** (afsnit 2) – ikke ved kun ForældreIntra. |
-| **En AI** (valgfrit) | En integration, der giver en *AI Task*-entitet (`ai_task.…`), fx Google Gemini, OpenAI eller en lokal model (Ollama). Se [hvad der virker uden AI](../README.md#uden-ai). |
+| **En AI** (valgfrit) | En integration, der giver en *AI Task*-entitet (`ai_task.…`, bedst) eller en samtaleagent, fx Google Gemini, OpenAI eller en lokal model (Ollama). Se [hvad der virker uden AI](../README.md#uden-ai). |
 | **Telefoner** (valgfrit) | Home Assistant-appen (Companion) på de telefoner, der skal have beskeder. Appens placering bruges også af afhentningsvagten. |
 | **En kalender** (valgfrit) | Fx *Lokal kalender*, Google eller CalDAV, hvis aktiviteter skal skrives i kalenderen. |
 
@@ -92,8 +92,8 @@ resumé og ugens overblik. PHome Aula virker med enhver AI-integration, der give
 en **AI Task**: den svarer altid i den rigtige form og kan ikke styre noget i huset. Tilføj den ved at åbne integrationen under
 **Indstillinger → Enheder & tjenester** og tilføje en **AI Task** ved siden af samtaleagenten.
 
-> **Vigtigt:** En samtaleagent, der må styre Home Assistant, får beskedernes tekst. En ondsindet besked kunne i princippet bede den
-> om at gøre noget i huset. Vælg derfor en AI Task eller en samtaleagent, der ikke må styre Home Assistant.
+> **Vigtigt:** En samtaleagent, der må styre Home Assistant, kan ikke vælges – en ondsindet besked kunne i princippet bede den
+> om at gøre noget i huset. Vælg en AI Task eller en samtaleagent uden styring.
 
 > **Børnedata:** En AI i skyen (fx Google Gemini eller OpenAI) får teksten fra beskeder og opslag – ikke billeder. Teksten kan
 > også nævne andre børn. Vil I ikke sende teksterne til en AI-tjeneste, så vælg en lokal model (fx Ollama) eller ingen AI. Uden AI
@@ -111,47 +111,48 @@ en **AI Task**: den svarer altid i den rigtige form og kan ikke styre noget i hu
 
 ![Søg efter PHome Aula](billeder/guide/02-soeg-phome-aula.png)
 
-3. Vælg skolens system: **Aula**, **ForældreIntra (eksperimentel)** eller begge, og tryk **Indsend**. Vælger du ForældreIntra,
+3. Vælg skolens system: **Aula**, **ForældreIntra (eksperimentel: kun beskeder)** eller begge, og tryk **Indsend**. Vælger du ForældreIntra,
    kommer et login-trin – se [ForældreIntra trin for trin](#forældreintra-trin-for-trin) nedenfor.
 
 ![Skolens system](billeder/guide/02b-skolens-system.png)
 
 4. PHome Aula spørger selv Aula (og ForældreIntra), hvilke børn I har, og viser dem. Sæt flueben ved de børn, der skal følges, og vælg under
-   **Funktioner**, hvad PHome Aula skal gøre. Det, der ikke har flueben, er slået fra. Funktioner mærket *AI* kræver en AI.
+   **Funktioner**, hvad PHome Aula skal gøre. Det, der ikke har flueben, er slået fra. Funktioner mærket *AI* kræver en AI – ved **Skole** dog kun ugens overblik.
 
 ![Børn og funktioner](billeder/guide/03-opsaetning-top.png)
 
 | Funktion | Det gør den |
 |---|---|
-| **Beskeder** | AI læser nye Aula-beskeder, skriver aktiviteter i kalenderen og sender en kort besked. |
+| **Beskeder** | AI læser nye beskeder (Aula og ForældreIntra), skriver aktiviteter i kalenderen og sender en kort besked. Uden AI: kort besked med afsender og første linjer. |
 | **Opslag** | Vigtige opslag fra skolen/børnehaven sendes til telefonerne. |
 | **Dagens resumé** | 2–3 sætninger om børnenes dag på hverdage. |
 | **Komme/gå** | Status lige nu og de planlagte komme- og hentetider. |
-| **Afhentningsvagt** | Advarsel, hvis barnet gik med en, der ikke står på jeres liste, eller stemples ud, mens ingen af jer var der. |
+| **Afhentningsvagt** | Advarsel, hvis barnet gik med en, der ikke står i **Må hente**, eller stemples ud, mens ingen af jer var der. Kræver Aulas Komme/gå. |
 | **Ferie og lukkedage** | Ferieanmodninger med påmindelse før svarfristen. Selve svaret giver I i Aula. |
+| **Skole** | Ugeplan, lektier, huskeliste, skolemad og ugens overblik søndag kl. 18 (overblikket kræver AI). |
 | **Helligdage og lukkedage** | Besked kl. 18 dagen før en helligdag eller lukkedag og søndag for næste uge. "Tjek om der er åbent" på dage, hvor mange holder lukket. |
-| **Skole** | Ugeplan, lektier, huskeliste, skolemad og ugens overblik søndag kl. 18. |
-| **Kopiér Aula-kalendrene** | Skema, ugeplan og samtaler kopieres til jeres kalender. Standard **fra** – nogle kalendere (fx iCloud) kan ikke ryddes igen fra Home Assistant. |
-| **Fødselsdage** | Fødselsdage fra Aula i kalenderen. |
+| **Kopiér Aula-kalendrene** | Skema, ugeplan, samtaler og fødselsdage kopieres til jeres kalender. Standard **fra** – nogle kalendere (fx iCloud) kan ikke ryddes igen fra Home Assistant. |
+| **Fødselsdage** | Fødselsdage må komme i kalenderen: invitationer i beskeder (AI) og – med Kopiér Aula-kalendrene – Aulas fødselsdagskalender. |
 
 Funktioner, institutionen ikke bruger, viser bare intet.
 
 5. Rul ned, og vælg **telefoner**, **kalender** og **AI**. Felterne nederst:
+   - **Skjul navne for AI'en** – valgfrit, standard fra (se [Børnedata og privatliv](../README.md#børnedata-og-privatliv)).
    - **Dagens resumé fra kl.** – tidligste tidspunkt for resuméet (standard 15.30).
    - **Spring afsendere over** – fx jeres egne navne, så jeres egne beskeder ikke behandles. Udfyldt på forhånd fra Aula (ForældreIntra springer selv jeres sendte beskeder over).
-   - **Må hente** – navne på dem, der må hente (fx "morfar"). En del af navnet er nok.
+   - **Må hente** – navne på alle, der må hente, også jer selv (fx "Anne, morfar"). En del af navnet er nok. Tomt felt = ingen advarsel om, hvem barnet gik med.
    - **Personer, der henter** – de personer i Home Assistant, afhentningsvagten holder øje med. Tom = alle.
    - **Farvetema** – farverne i sidepanelet (Taskehuset, Solnedgang eller Hav).
    - **Skyggetilstand** – lad den være slået til indtil videre (afsnit 8).
 
    Tryk **Indsend** (eller **Næste**).
 
-![Telefoner, AI og skyggetilstand](billeder/guide/04-opsaetning-bund.png)
+![Nederste felter og skyggetilstand](billeder/guide/04-opsaetning-bund.png)
 
 ### ForældreIntra trin for trin
 
 ForældreIntra (også kaldt SkoleIntra) bruges af mange fri- og privatskoler. Det er **eksperimentelt** og giver indtil videre kun
-**beskeder** – ugeplan, lektier, opslag, resumé, komme/gå, afhentningsvagt og ferie kræver Aula.
+**beskeder** – ugeplan, lektier, opslag, resumé, komme/gå, afhentningsvagt, ferie, helligdagsbeskeder og kalenderkopiering kræver Aula.
 
 **Det skal du bruge:**
 
@@ -169,25 +170,27 @@ ForældreIntra (også kaldt SkoleIntra) bruges af mange fri- og privatskoler. De
 
 ![ForældreIntra-login](billeder/guide/12-foraeldreintra.png)
 
-3. Herefter er resten som for Aula: vælg børn, **Beskeder** under Funktioner, telefoner og evt. AI.
+3. Herefter er resten som for Aula: vælg børn, **Beskeder** under Funktioner, telefoner, kalender og evt. AI. Trinnet med kortet
+   (afsnit 6) kommer ikke for ForældreIntra-børn.
 
 Har I allerede PHome Aula, tilføjes ForældreIntra under **tandhjulet** (afsnit 8): sæt flueben ved ForældreIntra i første trin.
 Adgangskoden kan senere ændres samme sted – lad feltet stå tomt for at beholde den gemte.
 
 **Tjek, at det virker:** gå til **Udviklerværktøjer → Handlinger**, vælg **PHome Aula: Hent ForældreIntra-beskeder**, sæt
-flueben ved **Kun prøve**, og tryk **Udfør handling**. Svaret viser de nye beskeder, der ville blive behandlet – intet sendes.
+flueben ved **Kun prøve**, og tryk **Udfør handling**. Svaret viser `samtaler` (antal samtaler i indbakken) og `nye` (emnerne på nye beskeder) – intet sendes. Lige efter opsætningen er
+`nye` tom, og `foerste_koersel` er sand: det, der allerede står i indbakken, regnes som gammelt. Står der `fejl`, virker login ikke.
 Herefter hentes nye beskeder hvert 20. minut mellem kl. 6 og 20.
 
 **Hvis det driller:**
 
 | Besked | Det betyder |
 |---|---|
-| *"ForældreIntra afviste brugernavnet eller adgangskoden"* | Forkert login, eller I bruger UNI-Login/MitID. Prøv at logge ind i en browser med det samme. Sker det efter opsætningen, stopper hentningen (så kontoen ikke spærres), og der kommer en reparation under **Indstillinger** – ret adgangskoden under tandhjulet. |
+| *"ForældreIntra afviste brugernavnet eller adgangskoden"* | Forkert login, eller I bruger UNI-Login/MitID. Prøv at logge ind i en browser med samme brugernavn og adgangskode. Sker det efter opsætningen, stopper hentningen (så kontoen ikke spærres), og der kommer en reparation under **Indstillinger** – ret adgangskoden under tandhjulet. |
 | *"…bekræfte jeres kontaktoplysninger"* | Log ind på skolens ForældreIntra i en browser, bekræft dem, og prøv igen. |
 | *"ForældreIntra svarede ikke, eller login-siden blev ikke genkendt"* | Skolen svarer ikke lige nu, eller dens sider ser anderledes ud. Prøv igen senere. Bliver det ved, så opret et issue med diagnostikken. |
 
 Virker noget ikke, så hjælper det meget med **diagnostikken** (Indstillinger → Enheder & tjenester → PHome Aula → ⋮ → Download
-diagnostik) i et [issue](https://github.com/Vuzeoc/phome-aula/issues). Den viser kun tal og fejlkoder – aldrig adresse,
+diagnostik) i et [issue](https://github.com/Vuzeoc/phome-aula/issues). Den viser kun tal, indstillinger, komme/gå-status og fejlkoder – aldrig adresse,
 brugernavn, navne eller beskeder.
 
 ## 6. Institutionen på kortet
@@ -215,11 +218,12 @@ lukkedage, skole og de seneste opslag.
 
 ![Sidepanelet Aula](billeder/guide/09-panel-aula.png)
 
-Hele panelet, når alt er slået til:
+Hele panelet (her uden AI – med en AI kommer dagens resumé og ugens overblik også):
 
 ![Hele sidepanelet](billeder/guide/10-panel-hele.png)
 
-Kort, der ikke har noget at vise (fx skole for et børnehavebarn), bliver væk af sig selv.
+Kort, der ikke har noget at vise (fx skole for et børnehavebarn), bliver væk af sig selv. Med kun ForældreIntra viser panelet
+seneste vigtige besked, pak tasken og ugens aftaler fra jeres kalender.
 
 ## 8. Skyggetilstand og ændringer bagefter
 
@@ -230,16 +234,23 @@ Alt kan ændres bagefter: gå til **Indstillinger → Enheder & tjenester → PH
 
 ![Tandhjulet åbner indstillingerne](billeder/guide/07-konfigurer.png)
 
-Her kan du vælge børn og funktioner om, skifte telefoner, kalender eller AI, flytte institutionen og slå **Skyggetilstand** fra
-nederst.
+Indstillingerne er flere trin efter hinanden – tryk **Indsend** for at gå videre:
 
-**Delebørn:** bor et barn kun hos jer en del af tiden, så tryk **Indsend** videre til trinnet *Delebørn* (efter skolens system, funktioner og ikoner), og vælg barnet. Vælg derefter, hvordan PHome Aula ved,
-hvornår barnet er hos jer (samværskalender, fast rytme som 7/7 eller en kontakt i Home Assistant), og hvad der kun skal ske på jeres dage.
-Se [Delebørn i README](../README.md#delebørn-valgfrit).
+1. **Skolens system** (med ForældreIntra kommer login-trinnet).
+2. **Børn, funktioner, telefoner, kalender og AI** – **Skyggetilstand** står nederst her.
+3. **Ikoner** – en emoji pr. barn.
+4. **Delebørn** (valgfrit).
+5. **Institutionen på kortet** (kun med afhentningsvagt).
 
-![Delebørn](billeder/guide/11-deleboern.png)
+Ændringerne gemmes først, når du har trykket **Indsend** på sidste trin. Lukker du vinduet før, er intet ændret.
 
 ![Indstillinger](billeder/guide/08-indstillinger.png)
+
+**Delebørn:** bor et barn kun hos jer en del af tiden, så sæt flueben ved barnet i trinnet *Delebørn*, og vælg samme sted, hvad der
+kun skal gælde jeres dage. I næste trin (*Samvær: barnets navn*) vælger du, hvordan PHome Aula ved, hvornår barnet er hos jer
+(samværskalender, fast rytme som 7/7 eller en kontakt i Home Assistant). Se [Delebørn i README](../README.md#delebørn-valgfrit).
+
+![Delebørn](billeder/guide/11-deleboern.png)
 
 **Tjenester til automationer** (under **Udviklerværktøjer → Handlinger**):
 
@@ -263,7 +274,8 @@ Se [README](../README.md) for alle tjenester.
 | Ingen ugeplan eller lektier | Slå **ugeplaner** og **opgaver fra Min Uddannelse** til i Aula-integrationen (afsnit 2). |
 | Ingen beskeder på nogle dage | Er barnet valgt under **Delebørn**? Så kommer beskeder kun på jeres dage – tjek kalenderen/rytmen, eller sæt delen til *Altid*. |
 | ForældreIntra: *"ForældreIntra afviste brugernavnet eller adgangskoden"* | Brug skolens almindelige ForældreIntra-login (ikke UNI-Login/MitID), og ret det under tandhjulet. Hentningen stopper, til det er rettet, så kontoen ikke spærres. |
-| Afhentningsvagten advarer forkert | Tjek nålen og cirklen (tandhjulet → næste side), og at telefonerne sender placering i baggrunden. |
+| Afhentningsvagten advarer forkert | Tjek nålen og cirklen (tandhjulet → sidste trin), at telefonerne sender placering i baggrunden, og at alle, der må hente – også jer selv – står i **Må hente**. |
+| Ingen besked om det, der allerede lå der | Med vilje: en besked, der var ulæst ved installationen, og ældre opslag behandles ikke. Kun nyt herefter. |
 
 Fejl og ønsker: [GitHub Issues](https://github.com/Vuzeoc/phome-aula/issues). Skriv aldrig børns navne eller beskeder fra Aula i
 en fejlrapport.

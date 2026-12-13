@@ -300,7 +300,7 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
 
     const fra = this._uge || 0;  // pilene: denne uge, næste uge, om 2 uger (aftalerne hentes 21 dage frem)
     const pile = `<button class="pil" data-uge="-7" aria-label="Forrige uge"${fra ? "" : " disabled"}>‹</button><button class="pil" data-uge="7" aria-label="Næste uge"${fra < 14 ? "" : " disabled"}>›</button>`;
-    h += `<div class="kort">${hoved(ikon("uge"), ["Ugen", "Næste uge", "Om 2 uger"][fra / 7] + (ind.kalender ? "" : " · fra Aula"), pile)}<div class="uge">${uge(aftaler, nu, fra).map((d) => {
+    h += `<div class="kort">${hoved(ikon("uge"), ["Ugen", "Næste uge", "Om 2 uger"][fra / 7] + (ind.kalender || ind.aula === false ? "" : " · fra Aula"), pile)}<div class="uge">${uge(aftaler, nu, fra).map((d) => {
       const dato = iso(plusDage(nu, d.i)), fd = (a.fridage || []).find((x) => x.dato === dato) || {};
       const luk = lukketPaa(a.lukket, dato), lukket = luk || fd.slags === "lukket";
       const tid = boern.map((b) => [b.fornavn, planlagt(a.tider, b.fornavn, dato)]).filter((x) => x[1]);
@@ -340,7 +340,7 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
 
     if ((a.samtaler || []).length) h += `<div class="kort a3">${hoved(ikon("snak"), "Samtaler og møder")}${a.samtaler.map((e) => `<div class="op raek"><b>${esc(e.navn)}</b><span class="mut">${esc(kortDato(e.dato))} ${e.tid === "Hele dagen" ? "" : "kl. " + esc(e.tid)}</span></div>`).join("")}</div>`;
 
-    h += `<p class="fod"><a href="https://www.aula.dk" target="_blank" rel="noopener">Åbn Aula</a>${ind.kalender ? `<a href="/calendar">Kalender</a>` : ""}</p>`;
+    h += `<p class="fod">${ind.aula === false ? "" : `<a href="https://www.aula.dk" target="_blank" rel="noopener">Åbn Aula</a>`}${ind.kalender ? `<a href="/calendar">Kalender</a>` : ""}</p>`;
     if (ind.ai_fejl) h += `<p class="mut" style="font-size:12px">Sidste AI-fejl: ${esc(ind.ai_fejl)}</p>`;
     h += `</div></div>`;
     const rul = this._skift ? 0 : (this.shadowRoot.querySelector(".uge") || {}).scrollLeft;

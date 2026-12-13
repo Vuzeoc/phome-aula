@@ -1,5 +1,5 @@
 """Tager installationsguidens billeder i en lokal TEST-Home Assistant med opdigtede børn (aldrig rigtige data).
-Kør: H tools/guide_billeder.py <url> <login-fil med 'bruger:'/'adgangskode:'> [panel]   → docs/billeder/guide/*.png
+Kør: H tools/guide_billeder.py <url> <login-fil med 'bruger:'/'adgangskode:'> [panel|intra]   → docs/billeder/guide/*.png
 "panel" tager kun panelbillederne (PHome Aula henter fremmøde/ferie først 90 s efter opsætningen).
 Det, man skal trykke på, får en rød ramme."""
 import asyncio
@@ -154,7 +154,7 @@ async def intra(side) -> None:
     await fi.click()
     await side.get_by_role("button", name="Næste").or_(side.get_by_role("button", name="Indsend")).first.click()
     await side.get_by_text("Skolens adresse", exact=False).first.wait_for(timeout=30000)
-    await billede(side, "12-foraeldreintra", side.get_by_text("Skolens adresse", exact=False).first)
+    await billede(side, "12-foraeldreintra", side.get_by_role("button", name="Indsend").first)
     await side.keyboard.press("Escape")
 
 
