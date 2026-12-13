@@ -560,7 +560,7 @@ async def main():
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"Ida Test Jensen": "Hjort"})
     assert r["step_id"] == "ikoner" and r["errors"] == {"Ida Test Jensen": "ikke_emoji"}, r  # tekst løber ud af cirklen
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"Ida Test Jensen": " 🦌 "})
-    assert r["step_id"] == "samvaer" and r["data_schema"]({})["deleboern"] == [], r  # delebørn: standard ingen
+    assert r["step_id"] == "samvaer" and r["data_schema"]({}).get("deleboern", []) == [], r  # delebørn: standard ingen
     r = await hass.config_entries.options.async_configure(r["flow_id"], {})
     if r["type"] == "form":  # afhentningsvagten er slået til: stedet bekræftes
         r = await hass.config_entries.options.async_configure(r["flow_id"], {k: v for k, v in entry.options["steder"].items()})
@@ -598,6 +598,16 @@ async def main():
     AI["besked"] = AI["besked"] | {"haster": "ja", "resume": "Ida har feber."}
     await ny_besked(hass, "Syg", "Pædagog X", "Ida har feber")
     assert len(KALD["notify"]) == 2, KALD["notify"]  # haster: altid (to telefoner)
+    nulstil()  # review: AI nede = ukendt haster → sendes alligevel
+    AI["fejl"] = True
+    await ny_besked(hass, "Hent", "Pædagog X", "Hent Ida nu")
+    AI["fejl"] = False
+    assert len(KALD["notify"]) == 2, KALD["notify"]
+    nulstil()  # review: besked om en af mine dage (i morgen) sendes nu, selv om i dag ikke er min dag
+    AI["besked"] = {"relevant": "ja", "haster": "nej", "resume": "Idrætstøj.", "handling": "",
+                    "events_json": json.dumps([{"dato": i_morgen.isoformat(), "titel": "Idræt", "barn": "Ida"}])}
+    await ny_besked(hass, "Idræt", "Pædagog X", "Husk idrætstøj i morgen")
+    assert len(KALD["notify"]) == 2, KALD["notify"]
     a.t["resume_dato"] = ""
     assert "hos dig" in (await a.dagens_resume())["status"]
     a.v["aftaler"] = [{"dato": d.isoformat(), "tid": "Hele dagen", "navn": "x", "medbring": "", "barn": "Ida"} for d in (i_dag, i_morgen)]

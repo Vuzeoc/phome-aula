@@ -60,8 +60,8 @@ assert "Ida · Emma 5 år" in [x["summary"] for x in tolk.synk_nye(aula, barn_fo
 af = tolk.aftaler([{"summary": "Ida · Skovtur", "start": "2026-12-15T09:00:00+01:00", "description": "Medbring: Madpakke. Fra Aula (auto) - x"},
                    {"summary": "Tandlæge Mor", "start": "2026-12-15"}, {"summary": "Ida 🎂", "start": "2026-12-16"},
                    {"summary": "Ida · Lukkedag", "start": "2026-12-14"}], ["Ida"])
-assert af == [{"dato": "2026-12-14", "tid": "Hele dagen", "navn": "Lukkedag", "medbring": "", "barn": "Ida"},
-              {"dato": "2026-12-15", "tid": "09.00", "navn": "Skovtur", "medbring": "Madpakke", "barn": "Ida"}], af
+assert af == [{"dato": "2026-12-14", "tid": "Hele dagen", "navn": "Lukkedag", "medbring": "", "barn": "Ida", "boern": ["Ida"]},
+              {"dato": "2026-12-15", "tid": "09.00", "navn": "Skovtur", "medbring": "Madpakke", "barn": "Ida", "boern": ["Ida"]}], af
 # ordgrænse: "Bo" er ikke "Bowling", "Ida" er ikke "Frida"; barnet sættes, så panelet kan vise hvis aftale det er
 af = tolk.aftaler([{"summary": "Bowling med arbejdet", "start": "2026-12-15"}, {"summary": "Frida til tandlæge", "start": "2026-12-15"},
                    {"summary": "Bo · Svømning", "start": "2026-12-15"}], ["Ida", "Bo"])
@@ -238,3 +238,11 @@ f = tolk.formateret("<p><strong>Mandag:</strong> Sk&oslash;n tur</p><ul><li>Madp
 assert f == "**Mandag:** Skøn tur\n\n• Madpakke\n• Gummistøvler\n\nHilsen Anne", repr(f)
 assert tolk.skole({"ugeplan": "<p>Linje 1</p><p>&AElig;ble</p>"}, date(2026, 12, 14))["ugeplan"] == "Linje 1\nÆble"
 print("test_tolk: ok (ugenoter)")
+
+# review af delebørn: genitiv-s, egne aftaler tæller ikke, opslag → børn via gruppe
+assert tolk.samvaer_dage([{"summary": "Idas uge hos far", "start": "2026-12-14", "end": "2026-12-15"},
+                          {"summary": "Ida · Skovtur", "start": "2026-12-16", "end": "2026-12-17", "description": "Fra Aula (auto) - x"}],
+                         "Ida", d0, d0 + timedelta(days=5)) == {"2026-12-14"}
+B2 = [{"id": 1, "fornavn": "Ida", "gruppe": "Mariehønen", "institution": "Solsikken"}, {"id": 2, "fornavn": "Bo", "gruppe": "3.A", "institution": "Skolen"}]
+assert [b["id"] for b in tolk.opslag_boern("Mariehønen, Solsikken", B2)] == [1] and [b["id"] for b in tolk.opslag_boern("Kommunen", B2)] == [1, 2]
+print("test_tolk: ok (delebørn-review)")

@@ -158,9 +158,10 @@
           "fremmoede": "Check-in/out (status and planned times)"
         },
         "data_description": {
-          "haster": "E.g. illness or early pick-up: also sent on the other days.",
+          "haster": "E.g. illness or early pick-up: also sent on the other days. Without an AI (or when the AI does not answer) it cannot be seen whether a message is urgent – then it is sent.",
           "panel": "Events and school data for the child are only shown on your days.",
-          "fremmoede": "With \"Only my days\" the panel does not show the child's check-in/out on the other days."
+          "fremmoede": "With \"Only my days\" the panel does not show the child's check-in/out on the other days.",
+          "beskeder": "Messages on the other days are not sent later – but if a message is about one of your days (e.g. PE clothes on Wednesday), it is sent right away."
         }
       },
       "samvaer_barn": {
@@ -178,10 +179,10 @@
         "data_description": {
           "kalender": "The days the calendar has an event (all-day or spanning days), the child is with you.",
           "ord": "Only events with this word in the title count (e.g. the child's name). Empty: all events in the calendar.",
-          "start": "A day the child comes to you in the rotation.",
+          "start": "A day the child comes to you in the rotation. The handover day counts as your day.",
           "hos": "E.g. 7 for 7/7.",
           "vaek": "E.g. 7 for 7/7.",
-          "entitet": "On = the child is with you today (e.g. a helper, a schedule or a sensor)."
+          "entitet": "On = the child is with you today (e.g. a helper, a schedule or a sensor). A switch only knows today, so \"My days + the day before\" works as \"Only my days\"."
         }
       }
     },
@@ -197,7 +198,8 @@
       "intra_kode_kraeves": "Write the password when you change the school or username.",
       "samvaer_kalender": "Choose the calendar.",
       "samvaer_rytme": "Choose the first day and the number of days with you.",
-      "samvaer_entitet": "Choose the switch or schedule."
+      "samvaer_entitet": "Choose the switch or schedule.",
+      "samvaer_ingen_dage": "The word is not in any event in the calendar for the next 3 weeks – then the child is never with you. Fix the word, or press Submit again to save anyway."
     },
     "abort": {
       "aula_mangler": "The Aula integration is not installed or not started. Install and set up Aula first, or choose only ForældreIntra."

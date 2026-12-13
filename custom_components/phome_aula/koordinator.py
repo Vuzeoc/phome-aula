@@ -120,25 +120,35 @@ class Aula:
                 return None
         if c.get("kilde") == "entitet":  # en kontakt kender kun i dag
             s = self.hass.states.get(c.get("entitet") or "")
-            if dag != dt_util.now().date() or not s or s.state not in ("on", "off", "home", "not_home"):
+            if dag != dt_util.now().date() or not s or s.state not in ("on", "off"):
                 return None
-            return s.state in ("on", "home")
-        dage = self.v["samvaer"].get(str(barn_id))  # kalender: læst af opdater()
-        return None if dage is None else dag.isoformat() in dage
+            return s.state == "on"
+        k = self.v["samvaer"].get(str(barn_id))  # kalender: (læst, fra, til, dage) fra _samvaer_kalendere
+        if not k or dt_util.now() - k[0] > timedelta(hours=6) or not k[1] <= dag.isoformat() <= k[2]:
+            return None  # ikke læst, for gammel eller uden for vinduet: ukendt (= tilladt)
+        return dag.isoformat() in k[3]
 
     def tillad(self, funktion: str, boern: list[dict] | None = None, dag=None) -> bool:
         """Må funktionen bruges for (mindst ét af) børnene den dag? Børn, der ikke er delebørn, er altid med."""
         valg = (self.samvaer.get("funktioner") or {}).get(funktion, "altid")
+        if valg == "mine_foer" and funktion in ("afhentning", "fremmoede"):  # dagen før henter den anden forælder: ingen falske alarmer
+            valg = "mine"
         dag = dag or dt_util.now().date()
         boern = self.alle_boern if boern is None else boern
         return not boern or any(tolk.samvaer_tillad(valg, self.hos_mig(b["id"], dag), self.hos_mig(b["id"], dag + timedelta(days=1))) for b in boern)
 
     async def _samvaer_kalendere(self) -> None:
-        i_dag = dt_util.now().date()
-        for i, c in (self.samvaer.get("boern") or {}).items():
-            if c.get("kilde") == "kalender" and (kal := c.get("kalender")):
-                if (evs := (await self._events([kal], 22)).get(kal)) is not None:  # kunne ikke læses: behold de kendte dage
-                    self.v["samvaer"][i] = tolk.samvaer_dage(evs, str(c.get("ord") or ""), i_dag, i_dag + timedelta(days=21))
+        """Samværskalendrene – højst hver time (ét kald pr. kalender). Kunne de ikke læses, bliver dagene ukendte efter 6 timer."""
+        nu = dt_util.now()
+        boern = {i: c for i, c in (self.samvaer.get("boern") or {}).items() if c.get("kilde") == "kalender" and c.get("kalender")}
+        if not boern or all((k := self.v["samvaer"].get(i)) and nu - k[0] < timedelta(minutes=55) for i in boern):
+            return
+        i_dag, til = nu.date(), nu.date() + timedelta(days=21)
+        evs = await self._events(sorted({c["kalender"] for c in boern.values()}), 22)
+        for i, c in boern.items():
+            if c["kalender"] in evs:  # kunne ikke læses: behold de kendte dage (til de er for gamle)
+                self.v["samvaer"][i] = (nu, i_dag.isoformat(), til.isoformat(),
+                                        tolk.samvaer_dage(evs[c["kalender"]], str(c.get("ord") or ""), i_dag, til))
 
     def har(self, funktion: str) -> bool:
         """Er funktionen slået til (opsætningens 'Funktioner')? Aulas egne funktioner kun, når Aula er valgt."""
@@ -198,6 +208,7 @@ class Aula:
 
     async def _efter_start(self, _now=None) -> None:
         self._lyt_boern()
+        await self._sikkert("samvaer", self._samvaer_kalendere)  # delebørn: dagene kendes, før ventende beskeder behandles
         if self.aula and (s := self.hass.states.get(self.besked_sensor)):  # kom beskeden, mens vi ikke lyttede (genstart), behandles den nu
             await self._sikkert("besked", lambda: self._ny_besked(s))
         if self.aula and self.har("beskeder") and not s:  # ingen beskedsensor: ellers kommer der bare ingen beskeder, uden at nogen ved hvorfor
@@ -375,7 +386,7 @@ class Aula:
             await self.behandl(str(a.get("sender") or ""), str(a.get("subject") or ""), str(a.get("text") or ""))
         except Exception:  # noqa: BLE001 – beskeden må ikke forsvinde lydløst
             _LOGGER.exception("PHome Aula: beskeden kunne ikke behandles")
-            if self.tillad("beskeder"):
+            if self.tillad("beskeder") or self.samvaer.get("haster", True):  # ukendt indhold: kan haste
                 await self._send("Aula · ny besked", "Der er en ny besked i Aula, som PHome Aula ikke kunne læse. Åbn Aula.")
         await self._gem()  # gemt efter behandlingen: afbrydes den af en genstart, tages beskeden igen ved næste start
 
@@ -383,14 +394,16 @@ class Aula:
                       boern: list[dict] | None = None) -> dict:
         """En Aula-besked eller et opslag: AI'en tolker, aftaler i kalenderen, besked til telefonerne. proev=True ændrer intet.
         boern: de børn, beskeden handler om (delebørn: besked kun på deres dage – haster-beskeder altid, hvis valgt)."""
-        maa = self.tillad("beskeder", boern)
+        maa = True
 
-        async def send(titel: str, tekst_: str, haster: bool = False) -> None:
-            if maa or (haster and self.samvaer.get("haster", True)):
-                await self._send(titel, tekst_, haster)
+        async def send(titel: str, tekst_: str, haster: bool | None = False) -> None:
+            """haster=None: ukendt (ingen AI eller AI'en svarede ikke) – sendes som en mulig haster-besked (hellere én for meget)."""
+            if maa or ((haster or haster is None) and self.samvaer.get("haster", True)):
+                await self._send(titel, tekst_, bool(haster))
         async with self._laas:
             if self.stoppet and not proev:  # genindlæses: tages igen ved næste start
                 return {"ai_ok": False, "stoppet": True}
+            maa = self.tillad("beskeder", boern)  # (først her: låsen og AI'en kan tage tid)
             ren = tolk.ren(tekst)
             i_dag = dt_util.now().date()
             # uden AI – eller fødselsdage fravalgt og teksten er en fødselsdag (sendes ikke til AI'en):
@@ -400,7 +413,7 @@ class Aula:
                 if not proev and not kun_vigtigt:
                     self.t["seneste"] = {"afsender": afsender, "emne": emne, "resume": ren[:250], "tid": dt_util.now().isoformat()}
                     await self._gem()
-                    await send(f"{kilde} · {afsender or kilde}", f"{emne}: {ren[:200]}" if emne else ren[:200])
+                    await send(f"{kilde} · {afsender or kilde}", f"{emne}: {ren[:200]}" if emne else ren[:200], None)
                 return ud
             svar = await self._ai("Aula besked", prompt.besked(self.alle_boern, i_dag, afsender, emne, ren, self.uden_foedselsdage), prompt.BESKED,
                                 [afsender])
@@ -414,8 +427,10 @@ class Aula:
             if proev:
                 return ud
             if not ok and (not kun_vigtigt or ud["ai_fejl"] == PLADS_FEJL):  # AI'en svarede ikke: beskeden må ikke forsvinde – som uden AI
-                await send(f"{kilde} · {afsender or kilde}", f"{emne}: {ren[:200]}" if emne else ren[:200])
+                await send(f"{kilde} · {afsender or kilde}", f"{emne}: {ren[:200]}" if emne else ren[:200], None)
                 return ud
+            # delebørn: handler beskeden om en af mine dage (fx idrætstøj onsdag), sendes den nu – den eftersendes ikke senere
+            maa = maa or any(self.tillad("beskeder", boern, datetime.fromisoformat(e["dato"]).date()) for e in evs)
             findes = await self._events([self.o[CONF_KALENDER]], 122) if evs and self.o.get(CONF_KALENDER) else {}
             i_kal = []  # kun det, der faktisk står i kalenderen, nævnes i beskeden
             if self.o.get(CONF_KALENDER) in findes:  # kunne kalenderen ikke læses, oprettes intet (ellers dubletter)
@@ -466,7 +481,8 @@ class Aula:
             if self.stoppet:
                 break
             try:
-                r = await self.behandl(f"{p['afsender']} ({p['gruppe']})", p["titel"], p["tekst"], kun_vigtigt=True)
+                r = await self.behandl(f"{p['afsender']} ({p['gruppe']})", p["titel"], p["tekst"], kun_vigtigt=True,
+                                       boern=tolk.opslag_boern(p["gruppe"], self.boern))
             except Exception:  # noqa: BLE001 – ét opslag, der fejler, må ikke stoppe de andre (og gentages ikke)
                 _LOGGER.exception("PHome Aula: et opslag kunne ikke behandles")
                 r = {"ai_ok": True}
@@ -503,13 +519,15 @@ class Aula:
         except intra.IntraFejl as e:
             return await self._intra_fejlede(e)
         await self._intra_virker()
-        nye: dict[int, tuple[str, dict, int, str]] = {}  # seneste besked-id → (barnets sti, samtalen, mærket beskeder skal være over, barnets nøgle)
+        nye: dict[int, tuple[str, dict, int, str]] = {}
+        hvem: dict[int, list[dict]] = {}  # seneste besked-id → (barnets sti, samtalen, mærket beskeder skal være over, barnets nøgle)
         for n, (sti, liste) in lister.items():
             if not isinstance(maerke := gemt.get(n), int):  # barnets første kørsel: intet er nyt
                 continue
             for k in liste:
                 if k["id"] > maerke:
                     nye[k["id"]] = (sti, k, min(maerke, nye[k["id"]][2]) if k["id"] in nye else maerke, n)
+                    hvem.setdefault(k["id"], []).append(barn[n])  # samme samtale hos søskende: alle børnene
         orden = sorted(nye)
         tag, graense = orden[:5], (orden[4] if len(orden) > 5 else None)  # flere end 5: resten tages næste gang – ikke tabt
         ud = {"samtaler": len({k["id"] for _, l in lister.values() for k in l}), "foerste_koersel": any(not isinstance(gemt.get(n), int) for n in lister),
@@ -533,17 +551,17 @@ class Aula:
                     await self._intra_fejlede(e)
                     break
                 beskeder = None
-            if beskeder is None and self.tillad("beskeder", [barn[n]]):  # ukendt format eller fejl: kort besked i stedet for ingenting
+            if beskeder is None and (self.tillad("beskeder", hvem[i]) or self.samvaer.get("haster", True)):  # ukendt format eller fejl: kort besked i stedet for ingenting
                 await self._send(f"ForældreIntra · {k['afsender'] or 'ny besked'}", f"{k['emne'] or 'Ny besked'} – åbn ForældreIntra for at læse den.")
             for b in beskeder or []:
                 if tolk.egen(b["afsender"], ignorer):
                     continue
                 try:
-                    await self.behandl(b["afsender"], b["emne"], b["tekst"], kilde="ForældreIntra", boern=[barn[n]])
+                    await self.behandl(b["afsender"], b["emne"], b["tekst"], kilde="ForældreIntra", boern=hvem[i])
                 except Exception as e:  # noqa: BLE001 – id'et er gemt: beskeden må ikke forsvinde lydløst (og indholdet logges ikke)
                     _LOGGER.warning("PHome Aula: en ForældreIntra-besked kunne ikke behandles (%s)", type(e).__name__)
                     _LOGGER.debug("PHome Aula: ForældreIntra-besked – detaljer", exc_info=True)
-                    if self.tillad("beskeder", [barn[n]]):
+                    if self.tillad("beskeder", hvem[i]) or self.samvaer.get("haster", True):
                         await self._send("ForældreIntra · ny besked", "Der er en ny besked i ForældreIntra, som PHome Aula ikke kunne læse. Åbn ForældreIntra.")
             if self.stoppet:
                 break
@@ -610,14 +628,15 @@ class Aula:
     async def _dagens_resume(self, tvang: bool, proev: bool) -> dict:
         if not self.ai:
             return {"status": "Dagens resumé kræver en AI"}
-        if not tvang and not proev and not self.tillad("resume", self.boern):
+        boern = [b for b in self.boern if tvang or proev or self.tillad("resume", [b])]  # delebørn: kun børnene hos mig i dag
+        if not boern:
             return {"status": "Ingen af børnene er hos dig i dag – intet resumé"}
         nu = dt_util.now()
         i_dag = nu.date()
         if (poster := await self._hent_poster()) is None:
             return {"status": "Aula svarede ikke – prøver igen"}
         dagens = [p | {"kl": p["tid"][11:16].replace(":", ".")} for p in poster if p["tid"][:10] == i_dag.isoformat()]
-        status = self.status()
+        status = [x for x in self.status() if x["fornavn"] in {b["fornavn"] for b in boern}]
         tilstede = " ".join(tolk.tilstede(s["fornavn"], s["status"], s["ind"], s["ud"]) for s in status)
         egne = [p for p in dagens if p["slags"] != "andet"]
         if not tvang:
@@ -626,7 +645,7 @@ class Aula:
                     {"status": "Venter på dagens opslag"}
             if not egne and (nu.hour, nu.minute) < RESUME_SENEST:
                 return {"status": "Venter på dagens opslag"}
-        svar = await self._ai("Aula dagens resumé", prompt.resume(self.boern, i_dag, dagens), prompt.RESUME,
+        svar = await self._ai("Aula dagens resumé", prompt.resume(boern, i_dag, dagens), prompt.RESUME,
                               [p["afsender"] for p in dagens])
         resume, husk = tolk.ai_tekst((svar or {}).get("resume"), 600), tolk.ai_tekst((svar or {}).get("husk"), 300)
         ud = {"dato": i_dag.isoformat(), "tekst": resume, "husk": husk, "opslag": len(dagens),
@@ -635,7 +654,7 @@ class Aula:
             return ud | ({"status": f"AI'en svarede ikke: {self.ai_fejl}"} if not resume else {})
         self.t["resume"], self.t["resume_dato"] = ud, i_dag.isoformat()
         await self._gem()
-        navne = " og ".join(b["fornavn"] for b in self.boern)
+        navne = " og ".join(b["fornavn"] for b in boern)
         await self._send(f"{navne}s dag · {prompt.UGEDAGE[i_dag.weekday()]}", (f"Husk: {husk} · " if husk else "") + resume)
         return ud
 
@@ -713,8 +732,8 @@ class Aula:
         steder = " og ".join(sorted({b["institution"] for b in self.boern}))
         for slags, dage in tolk.fridag_beskeder(i_dag, self.v.get("lukket", [])):
             linjer = "\n".join(tolk.fridag_tekst(f) for f in dage[:8])
-            if not any(self.tillad("paamindelser", self.boern, i_dag + timedelta(days=k)) for k in ((1,) if slags == "i_morgen" else range(1, 8))):
-                continue  # delebørn: ingen af dagene er mine
+            if not any(self.tillad("paamindelser", self.boern, datetime.fromisoformat(f["dato"]).date()) for f in dage):
+                continue  # delebørn: ingen af fridagene er mine
             if slags == "i_morgen":
                 f = dage[0]
                 start = {"lukket": f"I morgen: {f['navn']} – lukket ifølge Aula." if f.get("sted") else f"I morgen: {f['navn']} – {steder} har lukket ifølge Aula.",
@@ -735,7 +754,7 @@ class Aula:
             nøgle = f"{f['id']}_{f['barn']}"
             delebarn = [b for b in self.boern if b["id"] == f["barn"]]
             if (not (slags := tolk.ferie_paamind(f, mindet.get(nøgle, []), i_dag, FERIE_VARSEL_DAGE)) or self.stoppet or self.skygge
-                    or not self.tillad("paamindelser", delebarn)):  # delebørn: venter til en af mine dage (huskes ikke som sendt)
+                    or (slags != "frist" and not self.tillad("paamindelser", delebarn))):  # delebørn: venter til mine dage – fristen sendes altid
                 continue  # i skygge huskes intet som sendt – så kommer påmindelsen, når skyggen slås fra
             frist = f" Svar senest {date_dk(f['frist'])}." if f["frist"] else ""
             await self._send(f"Aula · {'Husk at svare: ' if slags == 'frist' else ''}{f['titel']}",
@@ -767,15 +786,17 @@ class Aula:
                 return {"status": "Allerede sendt i dag"}
             if not self.ai:
                 return {"status": "Ugens overblik kræver en AI"}
-            if not tvang and not proev and not any(self.tillad("resume", self.boern, i_dag + timedelta(days=k)) for k in range(1, 8)):
+            uge_boern = [b for b in self.boern if tvang or proev or any(self.tillad("resume", [b], i_dag + timedelta(days=k)) for k in range(1, 6))]
+            if not uge_boern:
                 return {"status": "Ingen af børnene er hos dig i den kommende uge"}  # delebørn
             naeste = i_dag.weekday() >= 5  # i weekenden: den kommende uge
             data = {n: {"ugeplan": d.get("ugeplan_naeste" if naeste else "ugeplan", ""), "huskeliste": d.get("huskeliste", ""),
-                        "opgaver": d.get("opgaver", [])} for n, d in self.skole().items()}
+                        "opgaver": d.get("opgaver", [])} for n, d in self.skole().items()
+                    if n in {b["fornavn"] for b in uge_boern}}
             data = {n: d for n, d in data.items() if d["ugeplan"] or d["huskeliste"] or d["opgaver"]}
             if not data:
                 return {"status": "Ingen ugeplan, opgaver eller huskeliste i Aula"}
-            svar = await self._ai("Aula ugens overblik", prompt.uge(self.boern, i_dag, data, naeste), prompt.RESUME)
+            svar = await self._ai("Aula ugens overblik", prompt.uge(uge_boern, i_dag, data, naeste), prompt.RESUME)
             tekst, husk = tolk.ai_tekst((svar or {}).get("resume"), 600), tolk.ai_tekst((svar or {}).get("husk"), 300)
             ud = {"dato": i_dag.isoformat(), "tekst": tekst, "husk": husk, "sendt": dt_util.now().isoformat()}
             if proev or not tekst:
@@ -871,7 +892,7 @@ class Aula:
             st = str((await sik("dagens_resume", self.dagens_resume) or {}).get("status", ""))
             if st.startswith("AI'en svarede ikke"):  # højst 3 forsøg om dagen, når AI'en fejler
                 self._resume_fejl = (nu.date(), (self._resume_fejl[1] + 1) if self._resume_fejl[0] == nu.date() else 1)
-            if "Ingen opslag og intet fremmøde" in st or "hos dig i dag" in st or self._resume_fejl == (nu.date(), 3):
+            if "Ingen opslag og intet fremmøde" in st or self._resume_fejl == (nu.date(), 3):
                 self.t["resume_dato"] = nu.date().isoformat()  # fri, syg eller AI'en nede: prøv ikke igen i dag
                 await sik("gem", self._gem)
 

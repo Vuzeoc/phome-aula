@@ -2,6 +2,7 @@
 Trin: skolens system → ForældreIntra-login (hvis valgt) → børn og valg → institutionernes placering (kun med afhentningsvagt)."""
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 import voluptuous as vol
@@ -10,6 +11,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector as sel
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
+from homeassistant.util import dt as dt_util
 
 import aiohttp
 
@@ -31,6 +33,11 @@ async def _find(hass: HomeAssistant) -> tuple[list[dict], list[int], list[str]] 
         return "aula_svarer_ikke"
     boern, voksne, navne = tolk.profiler(r)
     return (boern, voksne, navne) if boern else "ingen_boern"
+
+
+def _navn(b: dict, boern: list[dict]) -> str:
+    """Samme navn to gange (fx skole + SFO): institutionen skiller dem ad."""
+    return b["navn"] if [x["navn"] for x in boern].count(b["navn"]) == 1 else f"{b['navn']} – {b['institution']}"
 
 
 def _kilde_schema(standard: list[str]) -> vol.Schema:
@@ -292,17 +299,32 @@ class Indstillinger(_Steder, OptionsFlow):
         boern = self._valg[CONF_BOERN]
         if user_input is not None:
             self._sv_boern = [b for b in boern if str(b["id"]) in user_input.get("deleboern", [])]
+            self._sv_advaret: dict = {}
             self._valg[CONF_SAMVAER] = {"boern": {}, "funktioner": {f: user_input.get(f, "altid") for f in SAMVAER_FUNKTIONER},
                                         "haster": bool(user_input.get("haster", True))} if self._sv_boern else {}
             return await self.async_step_samvaer_barn()
         valgt = [str(b["id"]) for b in boern if str(b["id"]) in (gemt.get("boern") or {})]
         fv = gemt.get("funktioner") or {}
+        standard = {"beskeder": "mine_foer", "paamindelser": "mine_foer", "panel": "altid", "fremmoede": "altid"}
+        kun_dag = ("afhentning", "fremmoede")  # "dagen før" giver ingen mening her (den anden forælder henter)
         return self.async_show_form(step_id="samvaer", data_schema=vol.Schema({
-            vol.Optional("deleboern", default=valgt): sel.SelectSelector(sel.SelectSelectorConfig(
-                options=[sel.SelectOptionDict(value=str(b["id"]), label=b["navn"]) for b in boern], multiple=True)),
-            **{vol.Required(f, default=fv.get(f, {"beskeder": "mine_foer", "paamindelser": "mine_foer", "panel": "altid", "fremmoede": "altid"}.get(f, "mine"))): sel.SelectSelector(sel.SelectSelectorConfig(
-                options=list(SAMVAER_VALG), translation_key="samvaer_valg", mode=sel.SelectSelectorMode.DROPDOWN)) for f in SAMVAER_FUNKTIONER},
+            vol.Optional("deleboern", description={"suggested_value": valgt}): sel.SelectSelector(sel.SelectSelectorConfig(  # kan ryddes
+                options=[sel.SelectOptionDict(value=str(b["id"]), label=_navn(b, boern)) for b in boern], multiple=True)),
+            **{vol.Required(f, default=fv.get(f, standard.get(f, "mine")) if f not in kun_dag or fv.get(f) != "mine_foer" else "mine"):
+               sel.SelectSelector(sel.SelectSelectorConfig(options=list(SAMVAER_VALG[:2] if f in kun_dag else SAMVAER_VALG),
+                                                           translation_key="samvaer_valg", mode=sel.SelectSelectorMode.DROPDOWN))
+               for f in SAMVAER_FUNKTIONER},
             vol.Required("haster", default=gemt.get("haster", True)): sel.BooleanSelector()}))
+
+    async def _samvaer_dage(self, c: dict) -> bool:
+        """Giver kalender + ord mindst én dag de næste 21 dage? (Kan kalenderen ikke læses: ja – så advares der ikke.)"""
+        try:
+            r = await self.hass.services.async_call("calendar", "get_events", {"entity_id": c["kalender"], "duration": {"days": 21}},
+                                                    blocking=True, return_response=True)
+        except Exception:  # noqa: BLE001
+            return True
+        i_dag = dt_util.now().date()
+        return bool(tolk.samvaer_dage(((r or {}).get(c["kalender"]) or {}).get("events", []), c["ord"], i_dag, i_dag + timedelta(days=21)))
 
     async def async_step_samvaer_barn(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Ét trin pr. delebarn: hvordan ved PHome Aula, hvornår barnet er hos mig?"""
@@ -315,6 +337,8 @@ class Indstillinger(_Steder, OptionsFlow):
             c = {"kilde": user_input.get("kilde", "kalender")}
             if c["kilde"] == "kalender" and user_input.get("kalender"):
                 c |= {"kalender": user_input["kalender"], "ord": str(user_input.get("ord") or "").strip()}
+                if c != self._sv_advaret and not await self._samvaer_dage(c):  # ordet giver ingen dage: sig det én gang (så kan det gemmes)
+                    fejl, self._sv_advaret = {"base": "samvaer_ingen_dage"}, c
             elif c["kilde"] == "rytme" and user_input.get("start") and int(user_input.get("hos") or 0) > 0:
                 c |= {"start": str(user_input["start"]), "hos": int(user_input["hos"]), "vaek": int(user_input.get("vaek") or 0)}
             elif c["kilde"] == "entitet" and user_input.get("entitet"):
@@ -327,7 +351,8 @@ class Indstillinger(_Steder, OptionsFlow):
                 return await self.async_step_samvaer_barn()
             gemt = gemt | dict(user_input)
         valgfri = lambda k, v=None: vol.Optional(k, description={"suggested_value": gemt.get(k, v)})  # noqa: E731
-        return self.async_show_form(step_id="samvaer_barn", errors=fejl, description_placeholders={"barn": b["navn"]}, data_schema=vol.Schema({
+        return self.async_show_form(step_id="samvaer_barn", errors=fejl, description_placeholders={"barn": _navn(b, self._valg[CONF_BOERN])},
+                                    data_schema=vol.Schema({
             vol.Required("kilde", default=gemt.get("kilde", "kalender")): sel.SelectSelector(sel.SelectSelectorConfig(
                 options=list(SAMVAER_KILDER), translation_key="samvaer_kilde", mode=sel.SelectSelectorMode.LIST)),
             valgfri("kalender"): sel.EntitySelector(sel.EntitySelectorConfig(domain="calendar")),

@@ -149,6 +149,9 @@ beskeder og opslag, dagens resumé og ugens overblik, afhentningsvagten, påmind
 (status og planlagte tider – som standard altid).
 **Haster-beskeder** (fx syg eller hent tidligere) kan altid komme igennem. Andre børn i familien er altid med.
 Kan kalenderen ikke læses, sendes beskeder som normalt (hellere én for meget end én for lidt).
+Beskeder på de andre dage eftersendes ikke, men handler en besked om en af jeres dage (fx idrætstøj onsdag), sendes den med det samme.
+Uden AI (eller når AI'en ikke svarer) kan PHome Aula ikke se, om en besked haster – med "Haster-beskeder kommer altid" sendes den så.
+Afhentningsvagt og komme/gå har kun *Altid* og *Kun mine dage*. Feriepåmindelsen før svarfristen sendes altid.
 
 ## ForældreIntra (eksperimentel)
 

@@ -158,9 +158,10 @@
           "fremmoede": "Komme/gå (status og planlagte tider)"
         },
         "data_description": {
-          "haster": "Fx syg eller hent tidligere: sendes også på de andre dage.",
+          "haster": "Fx syg eller hent tidligere: sendes også på de andre dage. Uden AI (eller når AI'en ikke svarer) kan det ikke ses, om en besked haster – så sendes den.",
           "panel": "Aftaler og skoledata for barnet vises kun på dine dage.",
-          "fremmoede": "Ved \"Kun mine dage\" viser panelet ikke barnets komme/gå på de andre dage."
+          "fremmoede": "Ved \"Kun mine dage\" viser panelet ikke barnets komme/gå på de andre dage.",
+          "beskeder": "Beskeder på de andre dage eftersendes ikke – men handler en besked om en af jeres dage (fx idrætstøj onsdag), sendes den med det samme."
         }
       },
       "samvaer_barn": {
@@ -178,10 +179,10 @@
         "data_description": {
           "kalender": "De dage, hvor kalenderen har en aftale (heldags eller over flere dage), er barnet hos jer.",
           "ord": "Kun aftaler med dette ord i titlen tæller (fx barnets navn). Tomt felt: alle aftaler i kalenderen.",
-          "start": "En dag, hvor barnet kommer til jer i rytmen.",
+          "start": "En dag, hvor barnet kommer til jer i rytmen. Skiftedagen tæller med som jeres dag.",
           "hos": "Fx 7 ved 7/7.",
           "vaek": "Fx 7 ved 7/7.",
-          "entitet": "Tændt = barnet er hos jer i dag (fx en hjælper, et skema eller en sensor)."
+          "entitet": "Tændt = barnet er hos jer i dag (fx en hjælper, et skema eller en sensor). En kontakt kender kun i dag, så \"Mine dage + dagen før\" virker som \"Kun mine dage\"."
         }
       }
     },
@@ -197,7 +198,8 @@
       "intra_kode_kraeves": "Skriv adgangskoden, når du ændrer skole eller brugernavn.",
       "samvaer_kalender": "Vælg kalenderen.",
       "samvaer_rytme": "Vælg første dag og antal dage hos jer.",
-      "samvaer_entitet": "Vælg kontakten eller skemaet."
+      "samvaer_entitet": "Vælg kontakten eller skemaet.",
+      "samvaer_ingen_dage": "Ordet findes ikke i nogen aftale i kalenderen de næste 3 uger – så er barnet aldrig hos jer. Ret ordet, eller tryk Indsend igen for at gemme alligevel."
     },
     "abort": {
       "aula_mangler": "Aula-integrationen er ikke installeret eller ikke startet. Installér og sæt Aula op først, eller vælg kun ForældreIntra."

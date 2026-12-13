@@ -51,14 +51,16 @@ def panel_data(a) -> dict:
     m = a.hass.states.get(a.besked_sensor)
     besked = ({"emne": tolk.ren(m.attributes.get("subject")), "afsender": tolk.ren(m.attributes.get("sender")),
                "tekst": tolk.ren(m.attributes.get("text"))[:600]} if m and m.state == "on" else None)
-    # delebørn: aftaler og skoledata kun på dagene hos mig (komme/gå vises altid)
-    fornavn = {b["fornavn"]: b for b in a.alle_boern}
-    aftaler = [x for x in a.v["aftaler"] if not (b := fornavn.get(x.get("barn")))
-               or a.tillad("panel", [b], _dato(x.get("dato")))]
-    skole = {n: d for n, d in a.skole().items() if n not in fornavn or a.tillad("panel", [fornavn[n]])}
-    # komme/gå: kan også slås fra på de andre dage (status som "ikke relevant", planlagte tider kun på mine dage)
-    boern = [x if x["fornavn"] not in fornavn or a.tillad("fremmoede", [fornavn[x["fornavn"]]])
-             else x | {"status": "n/a", "ind": None, "ud": None, "exit_with": None} for x in a.status(med_intra=True)]
+    # delebørn: aftaler og skoledata kun på dagene hos mig; et fornavn kan høre til flere profiler (skole + SFO) – mindst én tilladt
+    fornavn: dict[str, list[dict]] = {}
+    for b in a.alle_boern:
+        fornavn.setdefault(b["fornavn"], []).append(b)
+    aftaler = [x for x in a.v["aftaler"] if not (bs := [b for n in x.get("boern") or [x.get("barn")] for b in fornavn.get(n, [])])
+               or a.tillad("panel", bs, _dato(x.get("dato")))]
+    skole = {n: d for n, d in a.skole().items() if a.tillad("panel", fornavn.get(n, []))}
+    # komme/gå kan også følge samværet: status som "ikke relevant", planlagte tider kun på mine dage
+    boern = [x if a.tillad("fremmoede", [b]) else x | {"status": "n/a", "ind": None, "ud": None, "exit_with": None}
+             for b, x in zip(a.boern + a.intra_boern, a.status(med_intra=True))]
     tider = {b["fornavn"]: [t for t in a.v["tider"].get(b["id"], []) if a.tillad("fremmoede", [b], _dato(t.get("dato")))]
              for b in a.boern} if a.har("fremmoede") else {}
     return copy.deepcopy({

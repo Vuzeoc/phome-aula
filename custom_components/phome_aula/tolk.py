@@ -188,7 +188,7 @@ def aftaler(evs: list[dict], fornavne: list[str], maks: int = 60) -> list[dict]:
         navn = s
         for f in fornavne:
             navn = navn.replace(f"{f} · ", "")
-        ud.append({"dato": dato, "tid": tid, "navn": navn.strip(), "medbring": medbring(e.get("description")), "barn": hvem[0]})
+        ud.append({"dato": dato, "tid": tid, "navn": navn.strip(), "medbring": medbring(e.get("description")), "barn": hvem[0], "boern": hvem})
     return ud[:maks]
 
 
@@ -623,11 +623,11 @@ def rytme_hos(dag: date, start: date, hos: int, vaek: int) -> bool:
 
 def samvaer_dage(evs: list[dict], ord_: str, fra: date, til: date) -> set[str]:
     """Datoer (ISO) mellem fra og til, som kalenderens aftaler dækker. ord_: kun aftaler med det ord i titlen (tomt = alle)."""
-    r = re.compile(rf"(?<!\w){re.escape(ord_.strip())}(?!\w)", re.I) if ord_.strip() else None
+    r = re.compile(rf"(?<!\w){re.escape(ord_.strip())}(?=s?(?!\w))", re.I) if ord_.strip() else None  # "Ida" også i "Idas uge"
     ud: set[str] = set()
     for e in evs:
-        if r and not r.search(str(e.get("summary") or "")):
-            continue
+        if r and not r.search(str(e.get("summary") or "")) or "Fra Aula (auto)" in str(e.get("description") or ""):
+            continue  # PHome Aulas egne aftaler (fx "Ida · Skovtur") betyder ikke, at barnet er hos mig
         try:
             s = str(e.get("start") or "")
             start, slut = date.fromisoformat(s[:10]), date.fromisoformat(str(e.get("end") or s)[:10])
@@ -650,3 +650,10 @@ def samvaer_tillad(valg: str, hos_dag: bool | None, hos_dagen_efter: bool | None
     if valg == "mine_foer":
         return hos_dag is not False or hos_dagen_efter is True
     return True
+
+
+def opslag_boern(grupper: str, boern: list[dict]) -> list[dict]:
+    """De børn, et opslag er delt med (barnets gruppe, ellers institutionen). Ingen træf: alle (fx kommunen)."""
+    g = grupper.lower()
+    return ([b for b in boern if b.get("gruppe") and b["gruppe"].lower() in g]
+            or [b for b in boern if b.get("institution") and b["institution"].lower() in g] or boern)
