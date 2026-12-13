@@ -52,6 +52,9 @@ Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal
   OpenStreetMap ud fra navn og kommune fra Aula, og I bekræfter stedet på et kort under opsætningen.
 - **Sidepanel** – børnenes dag lige nu med tidslinje, dagens resumé (og "Lav resumé nu"), pak tasken i dag og i morgen, ulæst besked,
   ugen (bladr to uger frem med pilene), seneste opslag og samtaler. Følger jeres Home Assistant-tema.
+- **Delebørn** – valgfrit: bor et barn kun hos jer en del af tiden, kan beskeder, resumé, påmindelser og panelet holde sig til
+  jeres dage ([Delebørn](#delebørn-valgfrit)).
+- **ForældreIntra** – eksperimentelt: beskeder fra skoler med ForældreIntra/SkoleIntra ([ForældreIntra](#forældreintra-eksperimentel)).
 - **Skyggetilstand** – slået til fra start: alt læses og vises, men intet sendes og intet skrives i kalendere, før I slår den fra. AI'en
   læser dog stadig teksterne, hvis I har valgt en.
 
@@ -103,9 +106,9 @@ AI er valgfri. Uden AI virker det meste stadig – kun det, der kræver, at en t
 [Aula-integrationen](https://github.com/scaarup/aula) (scaarup) – den logger ind i Aula med jeres MitID; PHome Aula bygger oven på den.
 Bruger I kun ForældreIntra, er den ikke nødvendig.
 
-1. Installér **Aula** og sæt den op.
+1. Installér **Aula** og sæt den op (springes over ved kun ForældreIntra).
 2. Installér **PHome Aula** fra Markedspladsen (HACS) og genstart Home Assistant.
-3. **Indstillinger → Enheder og tjenester → Tilføj integration → PHome Aula.** Børnene findes selv via Aula – vælg dem, og vælg
+3. **Indstillinger → Enheder og tjenester → Tilføj integration → PHome Aula.** Vælg skolens system (Aula, ForældreIntra eller begge). Børnene findes selv – vælg dem, og vælg
    telefoner, kalender og AI.
 4. Se sidepanelet **Aula**. Når I er trygge ved det, I ser, så slå **Skyggetilstand** fra under integrationens indstillinger.
 
@@ -194,6 +197,7 @@ vælger I **Aula**, **ForældreIntra** eller **begge**.
   fra Aula ("gik med") er bygget efter Aulas data, men endnu kun afprøvet med ét børnehavebarn. Meld gerne tilbage under Issues.
 - Afhentningsvagten kræver, at telefonerne melder deres placering til Home Assistant, og at placeringen er frisk, når I henter.
   Melder en telefon sjældent, kan der komme en falsk advarsel. Har I selv en zone ved institutionen, tæller den også.
+- **Delebørn** er prøvet med test og opdigtede kalendere, endnu ikke med en rigtig samværskalender. Meld gerne tilbage.
 - Skolefunktionerne kræver, at de er slået til i Aula-integrationen (ugeplan, Min Uddannelse, skolemad).
 
 ---
@@ -224,5 +228,5 @@ reminders and the panel can be limited to your days (from a custody calendar, a 
 **Experimental:** ForældreIntra (SkoleIntra, used by many private schools) can be chosen instead of, or together with, Aula – messages only,
 with an ordinary username and password; not yet tested against a real school by the developer.
 
-**Requires** the [Aula integration](https://github.com/scaarup/aula) by scaarup (or a ForældreIntra login) (it handles the MitID login) – big thanks to scaarup. Step-by-step guide with
+**Requires** the [Aula integration](https://github.com/scaarup/aula) by scaarup, which handles the MitID login (big thanks to scaarup) – or only a ForældreIntra login. Step-by-step guide with
 pictures (Danish): [docs/INSTALLATION.md](docs/INSTALLATION.md).

@@ -220,6 +220,8 @@ Se [README](../README.md) for alle tjenester.
 | Ingen resuméer | Der er ikke valgt en AI, eller **Dagens resumé** er slået fra. |
 | Komme/gå viser intet | Komme/gå virker kun, hvis institutionen bruger Aulas Komme/gå (typisk dagtilbud og SFO). Tjek også, at **Komme/gå** er slået til. |
 | Ingen ugeplan eller lektier | Slå **ugeplaner** og **opgaver fra Min Uddannelse** til i Aula-integrationen (afsnit 2). |
+| Ingen beskeder på nogle dage | Er barnet valgt under **Delebørn**? Så kommer beskeder kun på jeres dage – tjek kalenderen/rytmen, eller sæt delen til *Altid*. |
+| ForældreIntra: *"ForældreIntra afviste brugernavnet eller adgangskoden"* | Brug skolens almindelige ForældreIntra-login (ikke UNI-Login/MitID), og ret det under tandhjulet. Hentningen stopper, til det er rettet, så kontoen ikke spærres. |
 | Afhentningsvagten advarer forkert | Tjek nålen og cirklen (tandhjulet → næste side), og at telefonerne sender placering i baggrunden. |
 
 Fejl og ønsker: [GitHub Issues](https://github.com/Vuzeoc/phome-aula/issues). Skriv aldrig børns navne eller beskeder fra Aula i
