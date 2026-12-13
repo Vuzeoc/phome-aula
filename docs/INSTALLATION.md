@@ -111,9 +111,8 @@ en **AI Task**: den svarer altid i den rigtige form og kan ikke styre noget i hu
 
 ![Søg efter PHome Aula](billeder/guide/02-soeg-phome-aula.png)
 
-3. Vælg skolens system: **Aula**, **ForældreIntra (eksperimentel)** eller begge. Vælger du ForældreIntra, kommer et trin, hvor
-   du skriver skolens adresse (fx `minskole` for minskole.m.skoleintra.dk), brugernavn og adgangskode – det almindelige login,
-   ikke UNI-Login eller MitID. For ForældreIntra-børn virker kun **Beskeder**; resten af funktionerne kræver Aula. Tryk **Indsend**.
+3. Vælg skolens system: **Aula**, **ForældreIntra (eksperimentel)** eller begge, og tryk **Indsend**. Vælger du ForældreIntra,
+   kommer et login-trin – se [ForældreIntra trin for trin](#forældreintra-trin-for-trin) nedenfor.
 
 ![Skolens system](billeder/guide/02b-skolens-system.png)
 
@@ -148,6 +147,48 @@ Funktioner, institutionen ikke bruger, viser bare intet.
    Tryk **Indsend** (eller **Næste**).
 
 ![Telefoner, AI og skyggetilstand](billeder/guide/04-opsaetning-bund.png)
+
+### ForældreIntra trin for trin
+
+ForældreIntra (også kaldt SkoleIntra) bruges af mange fri- og privatskoler. Det er **eksperimentelt** og giver indtil videre kun
+**beskeder** – ugeplan, lektier, opslag, resumé, komme/gå, afhentningsvagt og ferie kræver Aula.
+
+**Det skal du bruge:**
+
+- **Skolens adresse** – den adresse, I logger ind på i browseren. Står der fx `https://minskole.m.skoleintra.dk`, skriver du
+  `minskole` (hele adressen virker også).
+- **Brugernavn og adgangskode** – det almindelige ForældreIntra-login. **UNI-Login og MitID virker ikke.** Logger I kun ind med
+  UNI-Login eller MitID, så spørg skolens kontor, om I kan få et almindeligt forældre-login.
+- Log gerne ind én gang i en browser først. Beder ForældreIntra jer bekræfte jeres kontaktoplysninger, skal det gøres dér – PHome
+  Aula gør det aldrig for jer.
+
+**Sådan gør du:**
+
+1. Sæt flueben ved **ForældreIntra** i trinnet *Hvilket system bruger skolen?* (sammen med Aula, hvis I også bruger Aula), og tryk **Indsend**.
+2. Skriv skolens adresse, brugernavn og adgangskode, og tryk **Indsend**. PHome Aula logger ind og finder børnene.
+
+![ForældreIntra-login](billeder/guide/12-foraeldreintra.png)
+
+3. Herefter er resten som for Aula: vælg børn, **Beskeder** under Funktioner, telefoner og evt. AI.
+
+Har I allerede PHome Aula, tilføjes ForældreIntra under **tandhjulet** (afsnit 8): sæt flueben ved ForældreIntra i første trin.
+Adgangskoden kan senere ændres samme sted – lad feltet stå tomt for at beholde den gemte.
+
+**Tjek, at det virker:** gå til **Udviklerværktøjer → Handlinger**, vælg **PHome Aula: Hent ForældreIntra-beskeder**, sæt
+flueben ved **Kun prøve**, og tryk **Udfør handling**. Svaret viser de nye beskeder, der ville blive behandlet – intet sendes.
+Herefter hentes nye beskeder hvert 20. minut mellem kl. 6 og 20.
+
+**Hvis det driller:**
+
+| Besked | Det betyder |
+|---|---|
+| *"ForældreIntra afviste brugernavnet eller adgangskoden"* | Forkert login, eller I bruger UNI-Login/MitID. Prøv at logge ind i en browser med det samme. Sker det efter opsætningen, stopper hentningen (så kontoen ikke spærres), og der kommer en reparation under **Indstillinger** – ret adgangskoden under tandhjulet. |
+| *"…bekræfte jeres kontaktoplysninger"* | Log ind på skolens ForældreIntra i en browser, bekræft dem, og prøv igen. |
+| *"ForældreIntra svarede ikke, eller login-siden blev ikke genkendt"* | Skolen svarer ikke lige nu, eller dens sider ser anderledes ud. Prøv igen senere. Bliver det ved, så opret et issue med diagnostikken. |
+
+Virker noget ikke, så hjælper det meget med **diagnostikken** (Indstillinger → Enheder & tjenester → PHome Aula → ⋮ → Download
+diagnostik) i et [issue](https://github.com/Vuzeoc/phome-aula/issues). Den viser kun tal og fejlkoder – aldrig adresse,
+brugernavn, navne eller beskeder.
 
 ## 6. Institutionen på kortet
 

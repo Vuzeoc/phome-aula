@@ -15,6 +15,7 @@ URL = sys.argv[1].rstrip("/")
 LOGIN = dict(l.split(": ", 1) for l in pathlib.Path(sys.argv[2]).read_text(encoding="utf-8").splitlines() if ": " in l)
 RAMME = 5
 KUN_PANEL = sys.argv[3:] == ["panel"]
+KUN_INTRA = sys.argv[3:] == ["intra"]  # kun ForældreIntra-trinnet (kræver en opsat PHome Aula)
 
 
 async def billede(side, navn: str, *mark) -> None:
@@ -46,6 +47,9 @@ async def main() -> None:
 
         if KUN_PANEL:
             await panel(side)
+            return await b.close()
+        if KUN_INTRA:
+            await intra(side)
             return await b.close()
 
         # en tidligere prøve-opsætning fjernes, så guiden starter fra nul (kun i test-HA'en)
@@ -137,6 +141,21 @@ async def system_trin(side, navn: str = "") -> None:
     if navn:
         await billede(side, navn, naeste)
     await naeste.click()
+
+
+async def intra(side) -> None:
+    """12: ForældreIntra-trinnet (tandhjulet → sæt flueben ved ForældreIntra → Indsend). Intet udfyldes eller gemmes."""
+    await side.goto(URL + "/config/integrations/integration/phome_aula")
+    tand = side.locator("ha-config-entry-row ha-icon-button[slot=end]").first
+    await tand.wait_for()
+    await tand.click()
+    await side.get_by_text("Hvilket system bruger skolen", exact=False).first.wait_for(timeout=30000)
+    fi = side.get_by_text("ForældreIntra (eksperimentel", exact=False).first
+    await fi.click()
+    await side.get_by_role("button", name="Næste").or_(side.get_by_role("button", name="Indsend")).first.click()
+    await side.get_by_text("Skolens adresse", exact=False).first.wait_for(timeout=30000)
+    await billede(side, "12-foraeldreintra", side.get_by_text("Skolens adresse", exact=False).first)
+    await side.keyboard.press("Escape")
 
 
 async def panel(side) -> None:
