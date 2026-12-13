@@ -432,7 +432,7 @@ async def main():
     await a.hent_fremmoede()
     await a.hent_opslag(proev=True)
     assert KALD["api"] and not any("fi_7" in u for u in KALD["api"]), KALD["api"]  # begge systemer: ForældreIntra-børn kommer aldrig i Aula-kald
-    assert [b["fornavn"] for b in a.status()] == ["Ida"] and [b["fornavn"] for b in a.status(med_intra=True)] == ["Bo", "Ida"]
+    assert [b["fornavn"] for b in a.status()] == ["Ida"] and [b["fornavn"] for b in a.status(med_intra=True)] == ["Ida", "Bo"]
     a.alle_boern.pop()
     await a.hent_fremmoede()
     await a.ferie_paamindelser()

@@ -13,7 +13,7 @@
       },
       "intra": {
         "title": "ForældreIntra (experimental)",
-        "description": "Log in with the ordinary ForældreIntra username and password (UNI-Login and MitID are not supported). PHome Aula only reads messages, never marks them as read and never sends anything to the school. The password is only sent to the school's own ForældreIntra address.",
+        "description": "Log in with the ordinary ForældreIntra username and password (UNI-Login and MitID are not supported). PHome Aula only reads messages and never sends anything to the school or marks messages as read itself (whether ForældreIntra marks a fetched message as read on its own is not yet known – please report it). The password is only sent to the school's own ForældreIntra address.",
         "data": {
           "skole": "School address",
           "brugernavn": "Username",
@@ -93,7 +93,7 @@
       },
       "intra": {
         "title": "ForældreIntra (experimental)",
-        "description": "Log in with the ordinary ForældreIntra username and password (UNI-Login and MitID are not supported). PHome Aula only reads messages, never marks them as read and never sends anything to the school. The password is only sent to the school's own ForældreIntra address.",
+        "description": "Log in with the ordinary ForældreIntra username and password (UNI-Login and MitID are not supported). PHome Aula only reads messages and never sends anything to the school or marks messages as read itself (whether ForældreIntra marks a fetched message as read on its own is not yet known – please report it). The password is only sent to the school's own ForældreIntra address.",
         "data": {
           "skole": "School address",
           "brugernavn": "Username",

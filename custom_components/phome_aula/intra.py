@@ -1,7 +1,8 @@
 """ForældreIntra (SkoleIntra) – EKSPERIMENTEL: login med almindeligt brugernavn/adgangskode og læsning af beskeder.
 
 Sikkerhed: kun GET, bortset fra skolens egen login- og SAML-formular. Intet sendes til andre adresser end https://<skole>.m.skoleintra.dk.
-Beskeder markeres aldrig som læst af os (ingen statuskald). Kontaktbekræftelse udfyldes aldrig – forælderen gør det selv.
+Vi sender aldrig et læst/ulæst-statuskald; om ForældreIntra selv markerer en besked som læst, når den hentes, er ikke afprøvet.
+Kontaktbekræftelse udfyldes aldrig – forælderen gør det selv.
 Siderne er beskrevet ud fra andre åbne projekters iagttagelser (ikke prøvet mod en rigtig skole af PHome Aula):
 login + børn + /messages/conversations + loadmessagesforselectedconversation ses i to uafhængige projekter;
 getmessageforthreadlessconversation kun i ét (derfor reserve).
@@ -24,6 +25,7 @@ TID = 30
 
 class IntraFejl(Exception):
     kode = "intra_forbindelse"
+    efter_kode = False  # True: fejlen kom, efter adgangskoden var sendt (gentages den, stoppes der – så kontoen ikke spærres)
 
 
 class LoginFejl(IntraFejl):
@@ -111,9 +113,9 @@ def samtaler(html: str) -> list[dict] | None:
 
 class Klient:
     def __init__(self, session: aiohttp.ClientSession, skole: str, brugernavn: str, adgangskode: str) -> None:
-        self.s, self.skole, self._bruger, self._kode = session, skole, brugernavn, adgangskode
+        self.s, self.skole, self.bruger, self._kode = session, skole, brugernavn, adgangskode
         self.base = f"https://{skole}"
-        self.logget_ind = False
+        self.logget_ind = self._sendt = False
         self.diag: dict = {}  # indholdsfrit til diagnostik: hvad vi så (antal, nøgler) – aldrig navne, tekst eller adresser
 
     async def _hent(self, url: str, data: dict | None = None) -> tuple[str, str]:
@@ -136,7 +138,15 @@ class Klient:
 
     async def login(self) -> list[dict]:
         """Log ind og find børnene. LoginFejl: afvist adgangskode · KontaktFejl: bekræft kontaktoplysninger i ForældreIntra."""
-        self.logget_ind, sendt = False, False
+        self.logget_ind = self._sendt = False
+        try:
+            return await self._login()
+        except IntraFejl as e:
+            e.efter_kode = type(e) is IntraFejl and self._sendt
+            raise
+
+    async def _login(self) -> list[dict]:
+        sendt = False
         html, url = await self._hent(f"{self.base}/Account/IdpLogin")
         for _ in range(6):
             if urlparse(url).path.rstrip("/").lower().endswith("/confirmcontacts"):
@@ -146,9 +156,9 @@ class Klient:
             if f := self._login_form(s):
                 if sendt:  # formularen kom igen: brugernavn eller adgangskode afvist
                     raise LoginFejl("afvist")
-                felter = f["felter"] | {"UserName": self._bruger, "Password": self._kode} | ({"RoleType": "Parent"} if "RoleType" in f["navne"] else {})
+                felter = f["felter"] | {"UserName": self.bruger, "Password": self._kode} | ({"RoleType": "Parent"} if "RoleType" in f["navne"] else {})
+                self._sendt = sendt = True  # (sat før kaldet: også en fejl i selve kaldet tæller)
                 html, url = await self._hent(urljoin(url, f["action"] or url), felter)
-                sendt = True
                 continue
             if f := next((f for f in s.formularer if _SAML & {n.lower() for n in f["felter"]}), None):
                 html, url = await self._hent(urljoin(url, f["action"] or url), f["felter"])
@@ -190,10 +200,14 @@ class Klient:
         except ValueError:
             self.diag["besked"] = "ikke JSON"
             return None
+        if isinstance(data, dict) and "Id" not in data:  # pakket ind, fx {"Messages": [...]}
+            data = next((v for v in data.values() if isinstance(v, list)), data)
         liste = [d for d in (data if isinstance(data, list) else [data]) if isinstance(d, dict)]
         self.diag["besked_noegler"] = sorted({k for d in liste for k in d})[:30]
         b = next((d for d in liste if str(d.get("Id")) == mid), liste[-1] if liste else None)
-        if not b:
+        if not b or not (b.get("BaseText") or b.get("Text")):
+            self.diag["besked"] = "ukendt format"
             return None
+        self.diag.pop("besked", None)
         return {"afsender": str(b.get("SenderName") or samtale["afsender"]), "emne": str(b.get("Subject") or samtale["emne"]),
                 "tekst": str(b.get("BaseText") or b.get("Text") or "")}

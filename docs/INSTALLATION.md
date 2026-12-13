@@ -13,10 +13,10 @@ markeret med rødt.
 
 **Kort fortalt – det skal du igennem:**
 
-1. Installér **Aula** (scaarup) og log ind med MitID (afsnit 2).
+1. Installér **Aula** (scaarup) og log ind med MitID (afsnit 2) – ikke nødvendigt, hvis skolen kun bruger ForældreIntra.
 2. Installér **PHome Aula**, og genstart (afsnit 3).
 3. Sæt en **AI** op, fx Google Gemini med en gratis nøgle – **valgfrit, men anbefalet** (afsnit 4).
-4. **Tilføj integration → PHome Aula**: vælg børn, funktioner, telefoner og kalender (afsnit 5).
+4. **Tilføj integration → PHome Aula**: vælg Aula og/eller ForældreIntra, børn, funktioner, telefoner og kalender (afsnit 5).
 5. Bekræft institutionen på kortet (afsnit 6), se sidepanelet **Aula** (afsnit 7), og slå **Skyggetilstand** fra, når du er tryg (afsnit 8).
 
 **Indhold**
@@ -44,7 +44,10 @@ markeret med rødt.
 | **Telefoner** (valgfrit) | Home Assistant-appen (Companion) på de telefoner, der skal have beskeder. Appens placering bruges også af afhentningsvagten. |
 | **En kalender** (valgfrit) | Fx *Lokal kalender*, Google eller CalDAV, hvis aktiviteter skal skrives i kalenderen. |
 
-## 2. Aula-integrationen (påkrævet)
+## 2. Aula-integrationen (påkrævet for Aula)
+
+> Bruger skolen **ForældreIntra** (SkoleIntra) i stedet for Aula, kan du springe dette afsnit over. ForældreIntra er
+> **eksperimentel** og giver kun beskeder – se afsnit 5.
 
 Aula-integrationen er lavet af en anden udvikler (scaarup) og er ikke en del af PHome Aula. Den findes på Marketplace / HACS.
 
@@ -108,7 +111,11 @@ en **AI Task**: den svarer altid i den rigtige form og kan ikke styre noget i hu
 
 ![Søg efter PHome Aula](billeder/guide/02-soeg-phome-aula.png)
 
-3. PHome Aula spørger selv Aula, hvilke børn I har, og viser dem. Sæt flueben ved de børn, der skal følges, og vælg under
+3. Vælg skolens system: **Aula**, **ForældreIntra (eksperimentel)** eller begge. Vælger du ForældreIntra, kommer et trin, hvor
+   du skriver skolens adresse (fx `minskole` for minskole.m.skoleintra.dk), brugernavn og adgangskode – det almindelige login,
+   ikke UNI-Login eller MitID. For ForældreIntra-børn virker kun **Beskeder**; resten af funktionerne kræver Aula.
+
+4. PHome Aula spørger selv Aula (og ForældreIntra), hvilke børn I har, og viser dem. Sæt flueben ved de børn, der skal følges, og vælg under
    **Funktioner**, hvad PHome Aula skal gøre. Det, der ikke har flueben, er slået fra. Funktioner mærket *AI* kræver en AI.
 
 ![Børn og funktioner](billeder/guide/03-opsaetning-top.png)
@@ -128,7 +135,7 @@ en **AI Task**: den svarer altid i den rigtige form og kan ikke styre noget i hu
 
 Funktioner, institutionen ikke bruger, viser bare intet.
 
-4. Rul ned, og vælg **telefoner**, **kalender** og **AI**. Felterne nederst:
+5. Rul ned, og vælg **telefoner**, **kalender** og **AI**. Felterne nederst:
    - **Dagens resumé fra kl.** – tidligste tidspunkt for resuméet (standard 15.30).
    - **Spring afsendere over** – fx jeres egne navne, så jeres egne beskeder ikke behandles. Udfyldt på forhånd.
    - **Må hente** – navne på dem, der må hente (fx "morfar"). En del af navnet er nok.

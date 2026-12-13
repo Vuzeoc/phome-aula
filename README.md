@@ -141,8 +141,9 @@ vælger I **Aula**, **ForældreIntra** eller **begge**.
 - **Det virker ikke (endnu):** ugeplan, lektier, opslag, dagens resumé, komme/gå, afhentningsvagt, ferie og lukkedage – de bygger på Aula.
 - **Login:** skolens adresse (fx `minskole` for minskole.m.skoleintra.dk), brugernavn og adgangskode. UNI-Login og MitID virker ikke.
   Adgangskoden gemmes i Home Assistant og sendes kun til skolens egen ForældreIntra-adresse.
-- **Skånsomt:** beskeder hentes hvert 20. minut mellem kl. 6 og 20. PHome Aula markerer aldrig beskeder som læst, sender aldrig noget
-  til skolen og udfylder aldrig formularer for jer. Afviser ForældreIntra adgangskoden, stopper hentningen (så kontoen ikke spærres),
+- **Skånsomt:** beskeder hentes hvert 20. minut mellem kl. 6 og 20. PHome Aula sender aldrig noget til skolen, markerer
+  ikke selv beskeder som læst og udfylder aldrig formularer for jer. Om ForældreIntra af sig selv markerer en besked som læst, når
+  den hentes, ved vi ikke endnu – meld gerne tilbage. Afviser ForældreIntra adgangskoden, stopper hentningen (så kontoen ikke spærres),
   og der kommer en reparation under Indstillinger.
 - **Ikke prøvet mod en rigtig skole af udvikleren.** Siderne er bygget efter, hvad andre åbne ForældreIntra-projekter beskriver, og
   prøvet mod en simuleret skole. Virker det ikke, så opret et issue med **diagnostikken** (Indstillinger → Enheder og tjenester →

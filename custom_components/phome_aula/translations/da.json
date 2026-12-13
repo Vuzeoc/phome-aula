@@ -13,7 +13,7 @@
       },
       "intra": {
         "title": "ForældreIntra (eksperimentel)",
-        "description": "Log ind med det almindelige brugernavn og den almindelige adgangskode til ForældreIntra (UNI-Login og MitID virker ikke). PHome Aula læser kun beskeder, markerer dem aldrig som læst og sender aldrig noget til skolen. Adgangskoden sendes kun til skolens egen ForældreIntra-adresse.",
+        "description": "Log ind med det almindelige brugernavn og den almindelige adgangskode til ForældreIntra (UNI-Login og MitID virker ikke). PHome Aula læser kun beskeder og sender aldrig noget til skolen eller markerer selv beskeder som læst (om ForældreIntra af sig selv markerer en hentet besked som læst, vides ikke endnu – meld gerne tilbage). Adgangskoden sendes kun til skolens egen ForældreIntra-adresse.",
         "data": {
           "skole": "Skolens adresse",
           "brugernavn": "Brugernavn",
@@ -93,7 +93,7 @@
       },
       "intra": {
         "title": "ForældreIntra (eksperimentel)",
-        "description": "Log ind med det almindelige brugernavn og den almindelige adgangskode til ForældreIntra (UNI-Login og MitID virker ikke). PHome Aula læser kun beskeder, markerer dem aldrig som læst og sender aldrig noget til skolen. Adgangskoden sendes kun til skolens egen ForældreIntra-adresse.",
+        "description": "Log ind med det almindelige brugernavn og den almindelige adgangskode til ForældreIntra (UNI-Login og MitID virker ikke). PHome Aula læser kun beskeder og sender aldrig noget til skolen eller markerer selv beskeder som læst (om ForældreIntra af sig selv markerer en hentet besked som læst, vides ikke endnu – meld gerne tilbage). Adgangskoden sendes kun til skolens egen ForældreIntra-adresse.",
         "data": {
           "skole": "Skolens adresse",
           "brugernavn": "Brugernavn",

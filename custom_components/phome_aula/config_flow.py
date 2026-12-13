@@ -51,13 +51,13 @@ async def _intra_find(hass: HomeAssistant, svar: dict) -> tuple[dict, list[dict]
     if not (skole := intra.vaert(svar.get("skole"))):
         return "intra_adresse"
     login = {"skole": skole, "brugernavn": str(svar.get("brugernavn") or "").strip(), "adgangskode": str(svar.get("adgangskode") or "")}
-    session = async_create_clientsession(hass, cookie_jar=aiohttp.CookieJar())
+    session = async_create_clientsession(hass, auto_cleanup=False, cookie_jar=aiohttp.CookieJar())
     try:
         boern = await intra.Klient(session, skole, login["brugernavn"], login["adgangskode"]).login()
     except intra.IntraFejl as e:
         return e.kode
     finally:
-        await session.close()
+        session.detach()  # HA's fælles forbindelser må ikke lukkes – kun frigives
     return login, boern
 
 
@@ -206,6 +206,7 @@ class Indstillinger(_Steder, OptionsFlow):
         self._kilder: list[str] = []
         self._intra: dict = {}
         self._intra_boern: list[dict] = []
+        self._voksne: list[int] = []
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Skolens system – ForældreIntra kan tilføjes eller fjernes her."""
@@ -232,10 +233,13 @@ class Indstillinger(_Steder, OptionsFlow):
         if "aula" in self._kilder:
             r = await _find(self.hass)
             boern = (r[0] if not isinstance(r, str) else [b for b in gamle if b.get("kilde") != "intra"]) + boern  # Aula nede: de kendte børn
+            if not isinstance(r, str):
+                self._voksne = r[1]  # forældrenes profiler (opslag) – også når Aula tilføjes til en ForældreIntra-opsætning
         fejl = {}
         if user_input is not None:
             self._valg, fejl = _gem(self.hass, user_input, boern)
-            self._valg |= {CONF_KILDER: self._kilder} | ({CONF_INTRA: self._intra} if self._intra else {})
+            self._valg |= {CONF_KILDER: self._kilder} | ({CONF_INTRA: self._intra} if self._intra else {}) | (
+                {CONF_VOKSNE: self._voksne} if self._voksne else {})
             if not fejl:
                 return await self.async_step_ikoner()
         return self.async_show_form(step_id="valg", data_schema=_schema(self.hass, boern, dict(self.config_entry.options)), errors=fejl)

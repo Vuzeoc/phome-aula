@@ -25,7 +25,8 @@ class Skole:
     """Falsk ForældreIntra: login-formular → SAML-formular → barnets forside, indbakke (JSON i attribut) og beskeder (JSON)."""
 
     def __init__(self):
-        self.kode, self.inde, self.kontakt, self.ond = "hemmelig", False, False, False
+        self.kode, self.inde, self.kontakt, self.ond, self.maerkelig = "hemmelig", False, False, False, False
+        self.bo = [{"LatestMessageId": 601, "ThreadId": "t-9", "Subject": "Bos gamle", "ProfileImageViewModel": {"Name": "Lærer C"}}]  # Bos egen indbakke
         self.samtaler = [{"LatestMessageId": 501, "ThreadId": "t-1", "Subject": "Gammel", "IsUnread": False, "ProfileImageViewModel": {"Name": "Lærer A"}}]
         self.beskeder = {"501": {"Id": 501, "Subject": "Gammel", "SenderName": "Lærer A", "BaseText": "Fra i sommer", "SentReceivedDateText": "1. aug. 2026 08:00"}}
         self.kald: list = []
@@ -34,6 +35,8 @@ class Skole:
         p = urlparse(url)
         self.kald.append((metode, p.hostname, p.path))
         if metode == "POST" and p.path == "/Account/IdpLogin":
+            if self.maerkelig:  # ukendt side efter adgangskoden (fx ny login-side hos skolen)
+                return 200, f"{B}/noget/nyt", "<html>Velkommen til den nye side</html>"
             if data.get("UserName") == "anne" and data.get("Password") == self.kode and data.get("__RequestVerificationToken") == "tok" \
                     and data.get("RoleType") == "Parent":
                 return 200, f"{B}/sso/complete", '<form action="/sso/assertionconsumerservice" method="post"><input type="hidden" name="SAMLResponse" value="x"></form>'
@@ -50,10 +53,12 @@ class Skole:
         if not self.inde:
             return 200, f"{B}/Account/IdpLogin", LOGIN  # udløbet session: login-formularen
         if p.path.endswith("/messages/conversations"):
-            return 200, url, f'<div data-clientlogic-settings-messageconversations="{html.escape(json.dumps({"Conversations": self.samtaler}))}"></div>'
+            liste = self.bo if p.path.startswith("/parent/124/") else self.samtaler
+            attr = html.escape(json.dumps({"Conversations": liste}))  # attributnavnet som pyskoleintra beskriver det
+            return 200, url, f'<div data-clientlogic-settings-messageconversationswitharchivefunctionality="{attr}"></div>'
         if p.path.endswith("/loadmessagesforselectedconversation"):
-            mid = parse_qs(p.query)["takeFromRootMessageId"][0]
-            return 200, url, json.dumps([self.beskeder[mid]])
+            b = self.beskeder[parse_qs(p.query)["takeFromRootMessageId"][0]]
+            return 200, url, b if isinstance(b, str) else json.dumps(b if "Messages" in b else [b])
         return 404, url, "ikke fundet"
 
 
@@ -157,7 +162,7 @@ async def main():
     class Lukbar:  # den minimale test-HA har ikke netværksdelen, som HA's egne sessioner bruger
         lukket = 0
 
-        async def close(self):
+        def detach(self):
             Lukbar.lukket += 1
     for m in ("config_flow", "koordinator"):
         sys.modules[f"custom_components.phome_aula.{m}"].async_create_clientsession = lambda hass, **kw: Lukbar()
@@ -177,7 +182,7 @@ async def main():
         "boern": ["fi_123"], "notify": ["notify.mobile_app_a"], "ai_task": "ai_task.test", "ignorer": "Anne Forælder",
         "funktioner": ["beskeder", "afhentning", "opslag", "resume"], "skygge": False})
     assert r["type"] == "create_entry", r  # afhentningsvagt valgt, men ingen Aula-børn: intet kort-trin
-    assert Lukbar.lukket == 2  # opsætningens to prøve-logins lukker deres session (forkert adresse kontaktes slet ikke)
+    assert Lukbar.lukket == 2  # opsætningens to prøve-logins frigiver deres session (forkert adresse kontaktes slet ikke)
     entry = hass.config_entries.async_entries("phome_aula")[0]
     assert entry.options["kilder"] == ["intra"] and entry.options["intra"] == {"skole": SKOLE, "brugernavn": "anne", "adgangskode": "hemmelig"}
     assert [b["id"] for b in entry.options["boern"]] == ["fi_123"]
@@ -188,19 +193,38 @@ async def main():
 
     # --- første kørsel: det, der står, er gammelt; derefter behandles nye beskeder ---
     r = await a.hent_intra()
-    assert r["foerste_koersel"] and not KALD["ai"] and not KALD["notify"] and a.t["fi_set"] == ["501"], r
+    assert r["foerste_koersel"] and not KALD["ai"] and not KALD["notify"] and a.t["fi"] == {f"{SKOLE}:anne:fi_123": ["501"]}, r
     SK.samtaler.insert(0, {"LatestMessageId": 502, "ThreadId": "t-2", "Subject": "Madpakke", "ProfileImageViewModel": {"Name": "Lærer B"}})
     SK.beskeder["502"] = {"Id": 502, "Subject": "Madpakke", "SenderName": "Lærer B", "BaseText": "<p>Husk madpakke til Ida fredag</p>"}
     SK.samtaler.insert(0, {"LatestMessageId": 503, "ThreadId": "t-3", "Subject": "Tak", "ProfileImageViewModel": {"Name": "Anne Forælder"}})
     SK.beskeder["503"] = {"Id": 503, "Subject": "Tak", "SenderName": "Anne Forælder", "BaseText": "Tak for i dag"}
-    assert (await a.hent_intra(proev=True))["nye"] == ["Tak", "Madpakke"] and not KALD["ai"]  # prøve ændrer intet
+    SK.samtaler.insert(0, {"LatestMessageId": 504, "ThreadId": "t-4", "Subject": "Udflugt", "ProfileImageViewModel": {"Name": "Lærer D"}})
+    SK.beskeder["504"] = {"Messages": [{"Id": 504, "Subject": "Udflugt", "SenderName": "Lærer D", "BaseText": "Udflugt til skoven"}]}  # indpakket
+    SK.samtaler.insert(0, {"LatestMessageId": 505, "ThreadId": "t-5", "Subject": "Billeder", "ProfileImageViewModel": {"Name": "Lærer E"}})
+    SK.beskeder["505"] = "<html>en side i stedet for JSON</html>"  # ukendt format: kort besked i stedet for ingenting
+    assert (await a.hent_intra(proev=True))["nye"] == ["Billeder", "Udflugt", "Tak", "Madpakke"] and not KALD["ai"]  # prøve ændrer intet
     posts = [m for m, *_ in SK.kald].count("POST")
     r = await a.hent_intra()
-    assert len(KALD["ai"]) == 1 and "Husk madpakke til Ida fredag" in KALD["ai"][0]["instructions"], KALD["ai"]  # egen besked ignoreret
-    assert KALD["notify"] == [("ForældreIntra · Lærer B", "Ida skal have madpakke med fredag.")], KALD["notify"]
+    assert len(KALD["ai"]) == 2 and "Udflugt til skoven" in KALD["ai"][0]["instructions"], KALD["ai"]  # egen besked ignoreret
+    assert "Husk madpakke til Ida fredag" in KALD["ai"][1]["instructions"]
+    assert KALD["notify"] == [("ForældreIntra · Lærer E", "Billeder – åbn ForældreIntra for at læse den."),
+                              ("ForældreIntra · Lærer D", "Ida skal have madpakke med fredag."),
+                              ("ForældreIntra · Lærer B", "Ida skal have madpakke med fredag.")], KALD["notify"]
+    assert a.intra.diag.get("besked") is None  # sidste besked var i orden
     assert [m for m, *_ in SK.kald].count("POST") == posts  # samme session: intet nyt login
     await a.hent_intra()
-    assert len(KALD["ai"]) == 1  # ingen gentagelse
+    assert len(KALD["ai"]) == 2  # ingen gentagelse
+
+    # --- ukendt side efter adgangskoden: højst 3 forsøg, så stoppes der som ved afvisning ---
+    SK.inde, SK.maerkelig = False, True
+    for _ in range(2):
+        assert (await a.hent_intra())["fejl"] == "intra_forbindelse"
+    assert (await a.hent_intra())["fejl"] == "intra_login" and ir.async_get(hass).async_get_issue("phome_aula", "intra_login")
+    n = len(SK.kald)
+    assert (await a.hent_intra())["fejl"] == "intra_login" and len(SK.kald) == n
+    SK.maerkelig, a.intra_fejl, a._login_forsoeg = False, "", 0  # (som efter en genindlæsning)
+    await a.hent_intra()
+    assert not ir.async_get(hass).async_get_issue("phome_aula", "intra_login")
 
     # --- afvist adgangskode: reparation, én besked, og der prøves ikke igen ---
     SK.inde, SK.kode = False, "ny-kode"
@@ -234,10 +258,46 @@ async def main():
     await hass.async_block_till_done()
     a = entry.runtime_data
     assert entry.options["intra"]["adgangskode"] == "ny-kode" and len(a.intra_boern) == 2
+    n = len(KALD["ai"])
     await a.hent_intra()
     assert not ir.async_get(hass).async_get_issue("phome_aula", "intra_login") and not a.intra_fejl
+    assert len(KALD["ai"]) == n, KALD["ai"][n:]  # nyt barn med egen indbakke: det, der står, er gammelt
+    SK.bo.insert(0, {"LatestMessageId": 602, "ThreadId": "t-10", "Subject": "Bos nye", "ProfileImageViewModel": {"Name": "Lærer C"}})
+    SK.beskeder["602"] = {"Id": 602, "Subject": "Bos nye", "SenderName": "Lærer C", "BaseText": "Bo skal have gummistøvler"}
+    await a.hent_intra()
+    assert len(KALD["ai"]) == n + 1 and "gummistøvler" in KALD["ai"][-1]["instructions"]
     st = hass.states.get("sensor.phome_aula").attributes["boern"]
     assert [(b["fornavn"], b["status"], b["ikon"]) for b in st] == [("Ida", "n/a", "🦊"), ("Bo", "n/a", "")], st  # panelet: ingen komme/gå
+    await hass.async_stop()
+
+    # --- begge systemer: Aula + ForældreIntra gennem hele opsætningen ---
+    hass = await ny_hass()
+    api = []
+
+    async def falsk_api(call):
+        api.append(call.data["uri"])
+        if "getProfilesByLogin" in call.data["uri"]:
+            return {"data": {"profiles": [{"institutionProfiles": [{"id": 900, "fullName": "Anne Test"}], "children": [{"id": 11, "name": "Ida Aula",
+                    "institutionProfile": {"firstName": "Ida", "institutionName": "Solsikken", "metadata": "Mariehønen", "institutionCode": "T9"}}]}]}}
+        return {"data": {"posts": []}}
+    hass.services.async_register("aula", "api_call", falsk_api, supports_response=SupportsResponse.ONLY)
+    SK.inde = False
+    r = await hass.config_entries.flow.async_init("phome_aula", context={"source": "user"})
+    assert r["data_schema"]({})["kilder"] == ["aula"], r
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"kilder": ["intra", "aula"]})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"skole": "testskole", "brugernavn": "anne", "adgangskode": "ny-kode"})
+    assert r["step_id"] == "valg" and r["description_placeholders"]["boern"] == "Ida Aula, Ida Test, Bo Test", r
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"boern": ["11", "fi_124"], "ai_task": "ai_task.test",
+                                                                      "funktioner": ["beskeder", "opslag"], "skygge": True})
+    assert r["type"] == "create_entry", r
+    entry = hass.config_entries.async_entries("phome_aula")[0]
+    a = entry.runtime_data
+    assert entry.options["kilder"] == ["aula", "intra"] and entry.data == {"voksne": [900]}
+    assert [b["id"] for b in a.boern] == [11] and [b["id"] for b in a.intra_boern] == ["fi_124"] and a.har("opslag") and a.intra
+    await a.hent_opslag()
+    assert (await a.hent_intra())["foerste_koersel"]
+    assert any("getAllPosts" in u for u in api) and not any("fi_" in u or "124" in u for u in api), api  # ForældreIntra-børn aldrig i Aula-kald
+    assert [b["fornavn"] for b in hass.states.get("sensor.phome_aula").attributes["boern"]] == ["Ida", "Bo"]  # Aula først
     await hass.async_stop()
     print("test_intra: ok")
 
