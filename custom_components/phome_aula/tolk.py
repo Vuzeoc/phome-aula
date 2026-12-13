@@ -489,7 +489,8 @@ _REST = re.compile(r"\[\s*(?:BARN|NAVN|TLF|MAIL)[\W_\d]|(?:BARN|NAVN|TLF|MAIL)\\
 _CPR = re.compile(r"(?<!\d)(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d{2}-?\d{4}(?!\d)")
 _MAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _TLF = re.compile(r"(?<![\d-])(?:\+45 ?)?\d{8}(?![\d-])|\+45 ?(?:\d ?){7}\d(?!\d)")
-_TLF_PAR = re.compile(r"((?:tlf|telefon|mobil|ring|sms)\.?:? ?)((?:\+45 ?)?\d\d(?: \d\d){3})(?!\d)", re.I)  # "tlf. 12 34 56 78" – ikke "uge 49 50 51 52"
+_TLF_PAR = re.compile(r"(?<![\d-])(?<!\d )(?<!uge )(?<!uger )\d\d(?: \d\d){3}(?![\d-])", re.I)  # "22 33 44 55" – ikke "uge 49 50 51 52"
+_MAANEDER = {"januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"}
 _FOEDSELSDAG_NAVN = re.compile(r"🎂\s*(.+?)\s*\(\d+\)\s*$")
 
 
@@ -516,7 +517,7 @@ def skjul(tekst: str, boern: list[str], navne: list[str], undtag: set[str] = fro
     tekst = _CPR.sub("(cpr-nummer)", tekst)
     tekst = _MAIL.sub(lambda m: token("MAIL", m.group()), tekst)
     tekst = _TLF.sub(lambda m: token("TLF", m.group()), tekst)
-    tekst = _TLF_PAR.sub(lambda m: m.group(1) + token("TLF", m.group(2)), tekst)
+    tekst = _TLF_PAR.sub(lambda m: token("TLF", m.group()), tekst)
     def med_fornavn(liste: list[str]) -> list[str]:  # "Lise Hansen (Pædagog)" → "Lise Hansen" og "Lise"
         ud = [re.sub(r"\s*\(.*?\)\s*$", "", str(n)[:200]).strip() for n in liste]
         return ud + [n.split()[0] for n in ud if " " in n]
@@ -525,8 +526,13 @@ def skjul(tekst: str, boern: list[str], navne: list[str], undtag: set[str] = fro
     alle = {n: "BARN" for n in boern if n} | {n: "NAVN" for n in med_fornavn(navne) if n and n not in boern}
     alle = {n: s for n, s in alle.items() if len(n) > 1 and n[0].isupper() and not set(n.split()) & undtag}
     if alle:
-        mønster = re.compile(r"(?<![\w])(?<!\d\. )(" + "|".join(re.escape(n) for n in sorted(alle, key=len, reverse=True)) + r")(?=s?(?!\w))")
-        tekst = mønster.sub(lambda m: token(alle[m.group(1)], m.group(1)), tekst)
+        mønster = re.compile(r"(?<![\w])(" + "|".join(re.escape(n) for n in sorted(alle, key=len, reverse=True)) + r")(?=s?(?!\w))")
+
+        def erstat(m: re.Match) -> str:  # "12. August" er en dato, ikke August; "kl. 14.00. Ida" er Ida
+            if m.group(1).split()[0].lower() in _MAANEDER and re.search(r"(?<![\d.])\d\d?\. $", m.string[max(0, m.start() - 5):m.start()]):
+                return m.group()
+            return token(alle[m.group(1)], m.group(1))
+        tekst = mønster.sub(erstat, tekst)
     return tekst, kort
 
 

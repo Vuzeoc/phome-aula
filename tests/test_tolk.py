@@ -183,4 +183,9 @@ assert all(tolk.genskab({"resume": r}, k) is None for r in ("[NAVN]", "[BARN 9]"
 assert tolk.skjul("Tom og AULA Holm", [], ["Tom", "AULA Holm"], {"Tom", "AULA"}) == ("Tom og AULA Holm", {})
 assert tolk.skjul("Ring +45 1234 5678 d. 151226 0900", [], [])[0] == "Ring [TLF_1] d. 151226 0900"
 
+# navn efter et klokkeslæt skjules; telefon med mellemrum overalt; "uge 48 49 50 51 52" er ikke et nummer
+assert tolk.skjul("kl. 9.00-14.00. Ida skal med. Ring til mig på 22 33 44 55. Uge 48 49 50 51 52", B, N)[0] == \
+    "kl. 9.00-14.00. [BARN_1] skal med. Ring til mig på [TLF_1]. Uge 48 49 50 51 52"
+assert tolk.skjul("Den 3. August Munk Hansen kommer", B, N)[0] == "Den 3. August Munk Hansen kommer"
+
 print("test_tolk: ok")
