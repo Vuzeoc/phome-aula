@@ -14,6 +14,9 @@ def _d(s: object, n: int) -> str:
 UGEDAGE = ("mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag", "søndag")
 JA_NEJ = {"select": {"options": ["ja", "nej"]}}
 
+PLADSHOLDERE = ("\nOrd i firkantede parenteser, fx [BARN_1], [NAVN_2] eller [TLF_1], står i stedet for navne og numre. "
+                "Gentag dem præcis, som de står – også i events_json. Find aldrig selv på nye.")
+
 BESKED = {
     "relevant": {"description": "ja eller nej", "required": True, "selector": JA_NEJ},
     "haster": {"description": "ja eller nej", "required": True, "selector": JA_NEJ},

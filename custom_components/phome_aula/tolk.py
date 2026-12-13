@@ -481,3 +481,63 @@ def json_svar(tekst: object, struktur: dict) -> dict | None:
 def ai_tekst(v: object, n: int) -> str:
     """AI'ens tekst, før den sendes eller vises: uden links (kan være phishing fra en narret AI) og beskåret."""
     return re.sub(r"https?://\S+|www\.\S+", "", str(v or "")).strip()[:n]
+
+
+# ---------- skjul navne og numre for AI'en (valgfrit) ----------
+_TOKEN = re.compile(r"\[(BARN|NAVN|TLF|MAIL)_(\d+)\]")
+_REST = re.compile(r"\b(?:BARN|NAVN|TLF|MAIL)_\d+\b")
+_CPR = re.compile(r"(?<!\d)(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d{2}[- ]?\d{4}(?!\d)")
+_MAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_TLF = re.compile(r"(?<![\d-])(?:\+45 ?)?\d{8}(?![\d-])")
+_TLF_PAR = re.compile(r"((?:tlf|telefon|mobil|ring|sms)\.?:? ?)((?:\+45 ?)?\d\d(?: \d\d){3})(?!\d)", re.I)  # "tlf. 12 34 56 78" – ikke "uge 49 50 51 52"
+_FOEDSELSDAG_NAVN = re.compile(r"🎂\s*(.+?)\s*\(\d+\)\s*$")
+
+
+def kammerat(summary: object) -> str:
+    """Fødselsdagskalenderens begivenhed ("Ida: 🎂 Bo Hansen (11)") → klassekammeratens navn, ellers tom."""
+    m = _FOEDSELSDAG_NAVN.search(str(summary or ""))
+    return m.group(1) if m else ""
+
+
+def skjul(tekst: str, boern: list[str], navne: list[str]) -> tuple[str, dict[str, str]]:
+    """Erstat kendte navne (kun med stort, ikke efter en dato som "12. August"), telefon og e-mail med pladsholdere; CPR med ord.
+    Hvert forskelligt stykke tekst får sin egen pladsholder, så præcis det, der stod, sættes tilbage."""
+    kort: dict[str, str] = {}
+    brugt: dict[tuple[str, str], str] = {}
+
+    def token(slags: str, tekst_: str) -> str:
+        if (slags, tekst_) not in brugt:
+            brugt[(slags, tekst_)] = t = f"[{slags}_{sum(k[0] == slags for k in brugt) + 1}]"
+            kort[t] = tekst_
+        return brugt[(slags, tekst_)]
+
+    tekst = _TOKEN.sub(r"(\1-\2)", tekst)  # en besked med "[NAVN_1]" må ikke få et rigtigt navn sat ind
+    tekst = _CPR.sub("(cpr-nummer)", tekst)
+    tekst = _MAIL.sub(lambda m: token("MAIL", m.group()), tekst)
+    tekst = _TLF.sub(lambda m: token("TLF", m.group()), tekst)
+    tekst = _TLF_PAR.sub(lambda m: m.group(1) + token("TLF", m.group(2)), tekst)
+    def med_fornavn(liste: list[str]) -> list[str]:  # "Lise Hansen (Pædagog)" → "Lise Hansen" og "Lise"
+        ud = [re.sub(r"\s*\(.*?\)\s*$", "", str(n)).strip() for n in liste]
+        return ud + [n.split()[0] for n in ud if " " in n]
+
+    boern = med_fornavn(boern)
+    alle = {n: "BARN" for n in boern if n} | {n: "NAVN" for n in med_fornavn(navne) if n and n not in boern}
+    alle = {n: s for n, s in alle.items() if len(n) > 1 and n[0].isupper() and n != "Aula"}
+    if alle:
+        mønster = re.compile(r"(?<![\w])(?<!\d\. )(" + "|".join(re.escape(n) for n in sorted(alle, key=len, reverse=True)) + r")(?=s?(?!\w))")
+        tekst = mønster.sub(lambda m: token(alle[m.group(1)], m.group(1)), tekst)
+    return tekst, kort
+
+
+def genskab(svar: dict, kort: dict[str, str]) -> dict | None:
+    """Sæt de rigtige navne/numre tilbage i AI'ens svar. None, hvis svaret har pladsholdere, der ikke blev udstedt
+    (AI'en har ændret eller fundet på dem) – så bruges reserven, og intet ukendt navn når frem."""
+    ud: dict = {}
+    for k, v in svar.items():
+        if isinstance(v, str):
+            f = (lambda s: json.dumps(s, ensure_ascii=False)[1:-1]) if k == "events_json" else (lambda s: s)
+            v = _TOKEN.sub(lambda m: f(kort[m.group()]) if m.group() in kort else m.group(), v)
+            if _REST.search(v):
+                return None
+        ud[k] = v
+    return ud

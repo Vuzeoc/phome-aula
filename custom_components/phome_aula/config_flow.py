@@ -15,7 +15,7 @@ from . import sted, tolk
 from .koordinator import styrer
 from .const import (
     AULA, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_IKONER, CONF_FUNKTIONER, CONF_IGNORER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER, CONF_RESUME_TID,
-    CONF_SKYGGE, CONF_STEDER, CONF_TEMA, CONF_VOKSNE, DOMAIN, TEMAER, FUNKTIONER, STANDARD_FUNKTIONER, STANDARD_RESUME_TID,
+    CONF_SKJUL, CONF_SKYGGE, CONF_STEDER, CONF_TEMA, CONF_VOKSNE, DOMAIN, TEMAER, FUNKTIONER, STANDARD_FUNKTIONER, STANDARD_RESUME_TID,
 )
 
 
@@ -43,6 +43,7 @@ def _schema(hass: HomeAssistant, boern: list[dict], d: dict) -> vol.Schema:
         valgfri(CONF_KALENDER): sel.EntitySelector(sel.EntitySelectorConfig(domain="calendar")),
         valgfri(CONF_AI): sel.EntitySelector(sel.EntitySelectorConfig(domain=["ai_task", "conversation"],
             exclude_entities=["conversation.home_assistant"])),  # HA's egen Assist forstår ikke opgaven – og ville udføre kommandoer i beskeden
+        vol.Required(CONF_SKJUL, default=d.get(CONF_SKJUL, False)): sel.BooleanSelector(),
         vol.Required(CONF_RESUME_TID, default=d.get(CONF_RESUME_TID, STANDARD_RESUME_TID)): sel.TimeSelector(),
         valgfri(CONF_IGNORER): sel.TextSelector(),
         valgfri(CONF_AFHENTERE): sel.TextSelector(),

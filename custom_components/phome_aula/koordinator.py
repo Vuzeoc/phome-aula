@@ -19,7 +19,7 @@ from homeassistant.util import dt as dt_util, slugify
 from . import prompt, sted, tolk
 from .const import (
     AULA, BESKED_SENSOR, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_FUNKTIONER, CONF_IGNORER, CONF_IKONER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER,
-    CONF_RESUME_TID, CONF_SKYGGE, CONF_STEDER, CONF_VOKSNE, DOMAIN, FERIE_VARSEL_DAGE, GAAET, OPSLAG_FRA, OPSLAG_TIL, RESUME_SENEST,
+    CONF_RESUME_TID, CONF_SKJUL, CONF_SKYGGE, CONF_STEDER, CONF_VOKSNE, DOMAIN, FERIE_VARSEL_DAGE, GAAET, OPSLAG_FRA, OPSLAG_TIL, RESUME_SENEST,
     FERIE_TIMER, FRIDAG_KL, RESUME_SLUT, STANDARD_FUNKTIONER, STANDARD_RESUME_TID, UGE_OVERBLIK, VED_MINUTTER,
 )
 
@@ -54,6 +54,7 @@ class Aula:
         self.stoppet = False
         self._resume_fejl: tuple = (None, 0)  # (dato, mislykkede resumé-forsøg)  # sat ved unload: en kørsel, der stadig er i gang, må ikke sende eller gemme mere
         self.ai_fejl = ""
+        self._kam: tuple = (None, [])  # (dato, klassekammeraters navne fra fødselsdagskalenderen)
 
     # ---------- opsætning ----------
     @property
@@ -71,6 +72,10 @@ class Aula:
     @property
     def ai(self) -> str | None:
         return self.o.get(CONF_AI) or None
+
+    @property
+    def skjul_navne(self) -> bool:
+        return bool(self.o.get(CONF_SKJUL, False))
 
     def har(self, funktion: str) -> bool:
         """Er funktionen slået til (opsætningens 'Funktioner')?"""
@@ -158,8 +163,23 @@ class Aula:
         return tolk.fingeraftryk(a.get("subject"), a.get("sender"), a.get("text"))
 
     # ---------- tjenestekald ----------
-    async def _ai(self, opgave: str, instruktioner: str, struktur: dict) -> dict | None:
+    async def _kammerater(self) -> list[str]:
+        """Klassekammeraters navne fra Aulas fødselsdagskalendere – højst én vellykket læsning om dagen."""
+        i_dag = dt_util.now().date()
+        if self._kam[0] != i_dag and (kal := list(self.aula_kalendere(("fodselsdage",)))):
+            if evs := await self._events(kal, 366):
+                self._kam = (i_dag, sorted({n for liste in evs.values() for e in liste if (n := tolk.kammerat(e.get("summary")))}))
+        return self._kam[1]
+
+    async def _ai(self, opgave: str, instruktioner: str, struktur: dict, navne: list[str] | None = None) -> dict | None:
+        """`navne`: afsendere o.l., der skjules ud over børn, felterne i opsætningen og klassekammerater (kun når Skjul navne er slået til)."""
         self.ai_fejl = ""
+        kort: dict[str, str] = {}
+        if self.skjul_navne:
+            andre = tolk.navne(self.o.get(CONF_IGNORER)) + tolk.navne(self.o.get(CONF_AFHENTERE)) + list(navne or []) + await self._kammerater()
+            instruktioner, kort = tolk.skjul(instruktioner, [b["navn"] for b in self.boern] + [b["fornavn"] for b in self.boern], andre)
+            if kort:
+                instruktioner += prompt.PLADSHOLDERE
         try:
             async with asyncio.timeout(AI_TID):
                 if self.ai.startswith("conversation."):  # samtaleagent: svaret er fri tekst – bed om JSON og læs det selv
@@ -189,7 +209,12 @@ class Aula:
             self.ai_fejl = str(e) or type(e).__name__
             return None
         data = (r or {}).get("data")
-        return data if isinstance(data, dict) else None
+        if not isinstance(data, dict):
+            return None
+        if kort and (data := tolk.genskab(data, kort)) is None:  # ændrede eller opfundne pladsholdere: reserven, intet ukendt navn ud
+            _LOGGER.warning("PHome Aula: AI-svaret '%s' havde ukendte pladsholdere – bruger reserven", opgave)
+            self.ai_fejl = "AI'en ændrede pladsholderne for navne"
+        return data
 
     async def _kald(self, domæne: str, tjeneste: str, data: dict, svar: bool = False) -> Any:
         try:
@@ -264,7 +289,8 @@ class Aula:
                     await self._gem()
                     await self._send(f"Aula · {afsender or 'Aula'}", f"{emne}: {ren[:200]}" if emne else ren[:200])
                 return ud
-            svar = await self._ai("Aula besked", prompt.besked(self.boern, i_dag, afsender, emne, ren, self.uden_foedselsdage), prompt.BESKED)
+            svar = await self._ai("Aula besked", prompt.besked(self.boern, i_dag, afsender, emne, ren, self.uden_foedselsdage), prompt.BESKED,
+                                [afsender])
             ok = svar is not None
             resume = tolk.ai_tekst((svar or {}).get("resume"), 300)
             handling = tolk.ai_tekst((svar or {}).get("handling"), 300)
@@ -367,7 +393,8 @@ class Aula:
                     {"status": "Venter på dagens opslag"}
             if not egne and (nu.hour, nu.minute) < RESUME_SENEST:
                 return {"status": "Venter på dagens opslag"}
-        svar = await self._ai("Aula dagens resumé", prompt.resume(self.boern, i_dag, dagens), prompt.RESUME)
+        svar = await self._ai("Aula dagens resumé", prompt.resume(self.boern, i_dag, dagens), prompt.RESUME,
+                              [p["afsender"] for p in dagens])
         resume, husk = tolk.ai_tekst((svar or {}).get("resume"), 600), tolk.ai_tekst((svar or {}).get("husk"), 300)
         ud = {"dato": i_dag.isoformat(), "tekst": resume, "husk": husk, "opslag": len(dagens),
               "billeder": sum(p["billeder"] for p in dagens), "tilstede": tilstede, "sendt": nu.isoformat()}

@@ -1,6 +1,6 @@
 # Hele integrationen i en rigtig (minimal) HA med falsk Aula, falsk AI, falske kalendere og falske telefoner. Kun opdigtede data.
 # Kør: H tests/test_koordinator.py
-import asyncio, json, pathlib, shutil, sys, tempfile, types
+import asyncio, json, pathlib, re, shutil, sys, tempfile, types
 if sys.platform == "win32":
     for m in ("fcntl", "resource"):
         mod = types.ModuleType(m); mod.__getattr__ = lambda n: (lambda *a, **k: (0, 0)); sys.modules[m] = mod
@@ -60,7 +60,8 @@ async def falsk_ai(call):
     KALD["ai"].append(call.data)
     if AI["fejl"]:
         raise RuntimeError("AI nede")
-    return {"data": AI["resume"] if call.data["task_name"] in ("Aula dagens resumé", "Aula ugens overblik") else AI["besked"]}
+    svar = AI["resume"] if call.data["task_name"] in ("Aula dagens resumé", "Aula ugens overblik") else AI["besked"]
+    return {"data": svar(call.data["instructions"]) if callable(svar) else svar}
 
 
 async def get_events(call):
@@ -181,6 +182,7 @@ async def main():
     await ny_besked(hass, "Tur", "Pædagog A", "Vi skal i <b>skoven</b> i morgen")
     assert len(KALD["ai"]) == 1 and "Ida (Solsikken i gruppen \"Mariehønen\")" in KALD["ai"][0]["instructions"]
     assert "skoven i morgen" in KALD["ai"][0]["instructions"] and "<b>" not in KALD["ai"][0]["instructions"]
+    assert "firkantede" not in KALD["ai"][0]["instructions"]  # Skjul navne er fra som standard: prompten er som før
     assert [o["summary"] for o in KALD["opret"]] == ["Ida · Skovtur"], KALD["opret"]  # fødselsdag filtreret
     assert KALD["opret"][0]["start_date_time"] == "2026-12-15 09:00:00" and "Medbring: Madpakke" in KALD["opret"][0]["description"]
     assert [n[0] for n in KALD["notify"]] == ["mobile_app_a", "mobile_app_b"]
@@ -217,6 +219,36 @@ async def main():
     assert not KALD["opret"] and a.ai_fejl == "AI nede" and [n[2] for n in KALD["notify"]] == ["X: noget"] * 2, KALD["notify"]  # som uden AI
     KALD["notify"].clear()
     AI["fejl"] = False
+
+    # Skjul navne slået til: navne og numre går ikke til AI'en, men kommer tilbage i besked og kalender
+    nulstil()
+    orig, gem = type(a).skjul_navne, dict(AI)
+    type(a).skjul_navne = property(lambda s: True)
+    KAL["calendar.fodselsdage_ida"] = [{"summary": "Ida: 🎂 Bo Hansen (11)", "start": "2027-03-01", "end": "2027-03-02"}]
+    hass.states.async_set("calendar.fodselsdage_ida", "off")
+
+    def ekko(ins):  # AI'en gentager pladsholderne, som den skal
+        bo = re.search(r"\[BARN_1\] og (\[NAVN_\d+\])", ins).group(1)
+        return {"relevant": "ja", "haster": "nej", "resume": f"[BARN_1] og {bo} skal på tur.", "handling": "Ring " + re.search(r"\[TLF_\d+\]", ins).group(),
+                "events_json": f'[{{"titel": "Tur med {bo}", "dato": "2026-12-15", "hele_dagen": true}}]'}
+    AI["besked"] = ekko
+    await ny_besked(hass, "Skovtur", "Lise Holm", "Ida og Bo Hansen skal på tur den 15. december. Ring 12345678. Husk hans madpakke den 12. august. Hilsen Lise")
+    ins = KALD["ai"][0]["instructions"]
+    assert not any(x in ins for x in ("Bo Hansen", "Lise", "12345678", "Ida ")) and "firkantede" in ins, ins
+    assert "hans madpakke den 12. august" in ins and "den 15. december" in ins and "Solsikken" in ins and "Mariehønen" in ins
+    assert KALD["notify"][0][2] == "Ida og Bo Hansen skal på tur. Ring 12345678 I kalenderen: Tur med Bo Hansen.", KALD["notify"][0]
+    assert [o["summary"] for o in KALD["opret"]] == ["Ida · Tur med Bo Hansen"], KALD["opret"]
+    # opfundet pladsholder → reserven (kort besked, ingen aftale); en besked med "[NAVN_1]" får intet navn sat ind
+    nulstil()
+    AI["besked"] = lambda ins: {"relevant": "ja", "haster": "nej", "resume": "[NAVN_9] kommer.", "handling": "", "events_json": "[]"}
+    await ny_besked(hass, "Opfundet", "Lise Holm", "Ida skal have [NAVN_1] med")
+    assert "(NAVN-1)" in KALD["ai"][0]["instructions"] and "pladsholder" in a.ai_fejl and not KALD["opret"], a.ai_fejl
+    assert [n[2] for n in KALD["notify"]] == ["Opfundet: Ida skal have [NAVN_1] med"] * 2, KALD["notify"]
+    type(a).skjul_navne = orig
+    AI.update(gem)
+    del KAL["calendar.fodselsdage_ida"]
+    KAL["calendar.familie"][:] = [e for e in KAL["calendar.familie"] if "Bo Hansen" not in e["summary"]]
+    hass.states.async_remove("calendar.fodselsdage_ida")
 
     # proev_besked: tolkning uden følger
     nulstil()
@@ -274,7 +306,7 @@ async def main():
     s = hass.states.get("sensor.phome_aula")
     assert s.state == "3" and [x["navn"] for x in s.attributes["aftaler"]] == ["Skovtur", "Teater", "Forældresamtale"], s.attributes["aftaler"]
     assert s.attributes["aftaler"][0]["medbring"] == "Madpakke" and s.attributes["samtaler"][0]["tid"] == "14.00"
-    assert s.attributes["besked"]["emne"] == "X" and s.attributes["indstillinger"]["resume"] is True
+    assert s.attributes["besked"]["emne"] == "Opfundet" and s.attributes["indstillinger"]["resume"] is True
     assert s.attributes["indstillinger"]["tema"] == "taskehuset"  # standardtema uden valg
 
     # --- dagens resumé: venter, intet fremmøde, sender med opslag, kun én gang ---
@@ -401,6 +433,15 @@ async def main():
     assert a.t["ferie_mindet"] == mindet and len(KALD["notify"]) == 4, a.t["ferie_mindet"]
     FERIE["status"]["code"] = gl
     await a.hent_fremmoede()
+    # rytmen: ferie og lukkedage kun kl. 9.05 og 15.05 (påmindelser lige efter, på friske data) – komme/gå også kl. 12.05
+    gem_nu = NU[0]
+    for kl, ferie in ((12, False), (9, True)):
+        nulstil()
+        NU[0] = datetime(2026, 12, 14, kl, 5, tzinfo=TZ)
+        await a._tik(NU[0])
+        assert any("getPresenceTemplates" in u for u in KALD["api"]), KALD["api"]
+        assert any("getVacationRegistrationsByChildren" in u for u in KALD["api"]) is ferie, (kl, KALD["api"])
+    NU[0] = gem_nu
 
     # --- skole: ugeplan, opgaver, skolemad + ugens overblik ---
     sk = hass.states.get("sensor.phome_aula").attributes["skole"]

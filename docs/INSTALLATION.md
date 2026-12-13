@@ -95,6 +95,8 @@ en **AI Task**: den svarer altid i den rigtige form og kan ikke styre noget i hu
 > **Børnedata:** En AI i skyen (fx Google Gemini eller OpenAI) får teksten fra beskeder og opslag – ikke billeder. Teksten kan
 > også nævne andre børn. Vil I ikke sende teksterne til en AI-tjeneste, så vælg en lokal model (fx Ollama) eller ingen AI. Uden AI
 > får I stadig korte beskeder om nye Aula-beskeder, ferie og helligdage, og panelet viser komme/gå.
+> Valgfrit kan I slå **Skjul navne for AI'en** til (standard fra): kendte navne, telefonnumre og e-mails erstattes med
+> pladsholdere, før teksten sendes, og sættes tilbage bagefter. Ukendte navne, stue og institution sendes stadig.
 
 ## 5. Tilføj PHome Aula
 

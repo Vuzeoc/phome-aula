@@ -165,4 +165,16 @@ assert tolk.json_svar("Jeg kan ikke hjælpe", _p.RESUME) is None and tolk.json_s
 assert tolk.ren('<p>Hej</p><span style="display: none">skjult ordre</span><script>x()</script> du') == "Hej du"
 assert tolk.foedselsdag("Bo fylder 5 på lørdag") and tolk.foedselsdag("Fødselsdagsinvitation") and not tolk.foedselsdag("Skovtur")
 
+# Skjul navne: kun kendte navne med stort, ikke datoer/tider/stuer; præcis det skjulte sættes tilbage; opfundne → None
+B, N = ["Ida Test Jensen", "Ida"], ["Hans Nielsen", "August Munk Hansen", "Lise Holm (Pædagog)"]
+for t in ("Husk hans madpakke den 12. august", "Den 12. August", "Mariehønerne skal til Dyrehaven 14. december", "Åbent 0800-1500, uge 49 50 51 52"):
+    assert tolk.skjul(t, B, N) == (t, {}), tolk.skjul(t, B, N)
+s, k = tolk.skjul("Idas jakke. Hans Nielsen og Hans. Kh Lise. Ring 12345678, tlf. 12 34 56 78, a@b.dk, CPR 010218-1234 [NAVN_1]", B, N)
+assert s == "[BARN_1]s jakke. [NAVN_1] og [NAVN_2]. Kh [NAVN_3]. Ring [TLF_1], tlf. [TLF_2], [MAIL_1], CPR (cpr-nummer) (NAVN-1)", s
+assert tolk.genskab({"resume": "[NAVN_2] og [BARN_1]", "events_json": '[{"titel": "[NAVN_1]"}]', "n": 1}, k) == \
+    {"resume": "Hans og Ida", "events_json": '[{"titel": "Hans Nielsen"}]', "n": 1}
+assert tolk.genskab({"resume": "[NAVN_9]"}, k) is None and tolk.genskab({"resume": "BARN_1 kommer"}, k) is None
+assert tolk.genskab({"events_json": '[{"titel": "[NAVN_1]"}]'}, {"[NAVN_1]": 'Bo "B" \\'})["events_json"] == '[{"titel": "Bo \\"B\\" \\\\"}]'
+assert tolk.kammerat("Ida: 🎂 Bo Hansen (11)") == "Bo Hansen" and tolk.kammerat("Skovtur") == ""
+
 print("test_tolk: ok")

@@ -24,6 +24,7 @@ STANDARD_FUNKTIONER = [f for f in FUNKTIONER if f != "synk"]
 CONF_TEMA = "tema"
 CONF_IKONER = "ikoner"  # barn-id → emoji i panelet ("" = forbogstavet). Mangler barnet: gættes ud fra stuen (tolk.gaet_ikon)
 TEMAER = ("taskehuset", "solnedgang", "hav")  # panelets farvetemaer; første er standard
+CONF_SKJUL = "skjul_navne"  # valgfri (standard fra): kendte navne og numre erstattes med pladsholdere, før teksten går til AI'en
 CONF_SKYGGE = "skygge"  # True: læser og viser alt, men sender ingen beskeder og skriver intet i kalenderen
 
 STANDARD_RESUME_TID = "15:30:00"
