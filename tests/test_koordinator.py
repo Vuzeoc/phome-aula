@@ -238,6 +238,17 @@ async def main():
     r = await hass.services.async_call("phome_aula", "hent_opslag", {}, blocking=True, return_response=True)
     assert r["nye"] == ["Frist"] and len(KALD["notify"]) == 2 and "(Mariehønen)" in KALD["notify"][0][1], (r, KALD["notify"])
     assert hass.states.get("sensor.phome_aula").attributes["opslag"][0]["slags"] == "gruppe"
+    # flere end 5 nye på én gang: de 5 ældste nu, resten i næste kørsel – intet tabes
+    POSTER[:0] = [post(i, f"Nyt {i}", "Tekst", NU[0] - timedelta(minutes=10 - i)) for i in range(109, 101, -1)]
+    nulstil()
+    r = await a.hent_opslag()
+    assert r["nye"] == [f"Nyt {i}" for i in range(102, 107)] and len(KALD["ai"]) == 5, r
+    nulstil()
+    r = await a.hent_opslag()
+    assert r["nye"] == ["Nyt 107", "Nyt 108", "Nyt 109"] and len(KALD["ai"]) == 3, r
+    nulstil()
+    assert (await a.hent_opslag())["nye"] == [] and not KALD["ai"]
+    del POSTER[:8]
 
     # --- kalendersynk: kun det manglende, ikke fødselsdage, ikke andre børns kalendere ---
     nulstil()

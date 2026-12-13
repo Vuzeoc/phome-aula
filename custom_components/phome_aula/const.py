@@ -31,6 +31,7 @@ RESUME_SENEST = (17, 30)  # herefter sendes resuméet, også uden opslag
 RESUME_SLUT = 19  # ingen resumé efter kl. 19
 OPSLAG_FRA, OPSLAG_TIL = 6, 20  # opslag hentes hvert 20. minut i dette tidsrum
 VED_MINUTTER = 45  # en voksen skal have været ved institutionen inden for så mange minutter før barnet stemples ud
+FERIE_TIMER = (9, 15)  # ferieanmodninger og lukkedage hentes kl. 9.05 og 15.05 (+ ved opstart)
 FRIDAG_KL = 18  # dagen før en lukkedag/helligdag og søndag (næste uge): besked kl. 18
 UGE_OVERBLIK = (6, 18)  # søndag kl. 18: ugens overblik (skole)
 FERIE_VARSEL_DAGE = 2  # påmindelse igen så mange dage før svarfristen

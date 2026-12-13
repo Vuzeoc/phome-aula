@@ -202,8 +202,14 @@ def nye_opslag(poster: list[dict], set_ids: list[str], foerste: bool, i_dag: dat
 
 
 def husk_ids(set_ids: list[str], poster: list[dict]) -> list[str]:
-    ud = list(dict.fromkeys(set_ids + [p["id"] for p in poster]))
-    return ud[-40:]
+    """De seneste 40 sete opslag. Opslag, der stadig ses i Aula (fx fastgjorte), flyttes frem, så de ikke glemmes og meldes igen."""
+    nye = list(dict.fromkeys(p["id"] for p in poster))
+    return ([i for i in dict.fromkeys(set_ids) if i not in set(nye)] + nye)[-40:]
+
+
+def jitter(noegle: object, maks: int = 55) -> int:
+    """Fast forskydning i sekunder pr. installation, så alle husstande ikke kalder Aula i samme sekund."""
+    return int(hashlib.sha256(str(noegle).encode()).hexdigest(), 16) % (maks + 1)
 
 
 def tilstede(barn: str, status: str, ind: object, ud: object) -> str:

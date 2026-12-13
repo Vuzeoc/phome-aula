@@ -1,7 +1,7 @@
 {
   "domain": "phome_aula",
   "name": "PHome Aula",
-  "after_dependencies": ["ai_task", "calendar", "conversation", "frontend", "http", "notify", "panel_custom", "person", "zone"],
+  "after_dependencies": ["ai_task", "aula", "calendar", "conversation", "frontend", "http", "notify", "panel_custom", "person", "zone"],
   "codeowners": ["@Vuzeoc"],
   "config_flow": true,
   "dependencies": [],

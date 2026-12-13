@@ -77,6 +77,8 @@ assert p[0]["tekst"] == "Vi klippede" and tolk.opslag(None, B1, str) == [] and t
 assert [x["id"] for x in tolk.nye_opslag(p, [], True, D)] == ["3", "2"]  # første kørsel: kun dagens, ældste først
 assert [x["id"] for x in tolk.nye_opslag(p, ["2"], False, D)] == ["3", "1"]
 assert tolk.husk_ids(["9", "2"], p) == ["9", "2", "1", "3"] and len(tolk.husk_ids([str(i) for i in range(50)], p)) == 40
+assert tolk.husk_ids(["2"] + [str(i) for i in range(10, 50)], p)[-3:] == ["2", "1", "3"]  # stadig synlige opslag glemmes ikke
+assert tolk.jitter("a") == tolk.jitter("a") and all(0 <= tolk.jitter(str(i)) <= 55 for i in range(200)) and len({tolk.jitter(str(i)) for i in range(200)}) > 20
 
 # fremmøde, afhentning
 assert tolk.tilstede("Ida", "Gået", "07:30", "15:10") == "Ida kom kl. 07.30 og blev hentet kl. 15.10."

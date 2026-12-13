@@ -20,7 +20,7 @@ from . import prompt, sted, tolk
 from .const import (
     AULA, BESKED_SENSOR, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_FUNKTIONER, CONF_IGNORER, CONF_IKONER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER,
     CONF_RESUME_TID, CONF_SKYGGE, CONF_STEDER, CONF_VOKSNE, DOMAIN, FERIE_VARSEL_DAGE, GAAET, OPSLAG_FRA, OPSLAG_TIL, RESUME_SENEST,
-    FRIDAG_KL, RESUME_SLUT, STANDARD_FUNKTIONER, STANDARD_RESUME_TID, UGE_OVERBLIK, VED_MINUTTER,
+    FERIE_TIMER, FRIDAG_KL, RESUME_SLUT, STANDARD_FUNKTIONER, STANDARD_RESUME_TID, UGE_OVERBLIK, VED_MINUTTER,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -89,7 +89,7 @@ class Aula:
             await self._gem()
         lyt = self.entry.async_on_unload
         lyt(async_track_state_change_event(self.hass, [BESKED_SENSOR], self._besked_aendret))
-        lyt(async_track_time_change(self.hass, self._tik, second=0))
+        lyt(async_track_time_change(self.hass, self._tik, second=tolk.jitter(self.entry.entry_id)))
         self._lyt_boern()
         if self.har("afhentning") and self.o.get(CONF_STEDER) and self.personer():
             lyt(async_track_state_change_event(self.hass, self.personer(), self._person_aendret))
@@ -102,12 +102,22 @@ class Aula:
             self.entry.async_on_unload(async_track_state_change_event(self.hass, sensorer, self._barn_aendret))
             self._boern_lytter = True
 
+    async def _sikkert(self, navn: str, fn: Callable[[], Any]) -> Any:
+        """Én fejl må ikke stoppe de næste trin i opstarten eller i den faste kørsel."""
+        if self.stoppet:
+            return None
+        try:
+            return await fn()
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("PHome Aula: fejl i %s", navn)
+            return None
+
     async def _efter_start(self, _now=None) -> None:
         self._lyt_boern()
         if self.har("opslag") or self.har("resume"):
-            await self.hent_opslag()
-        await self.opdater()
-        await self.hent_fremmoede()
+            await self._sikkert("hent_opslag", self.hent_opslag)
+        await self._sikkert("opdater", self.opdater)
+        await self._sikkert("hent_fremmoede", self.hent_fremmoede)
 
     async def _gem(self) -> None:
         if self.stoppet:
@@ -290,8 +300,7 @@ class Aula:
         ids = list(self.o.get(CONF_VOKSNE) or []) + [b["id"] for b in self.boern]
         uri = "?method=posts.getAllPosts&parent=profile&index=0&" + "&".join(f"institutionProfileIds[]={i}" for i in ids) + \
               f"&limit={antal}&isUnread=false&ownPost=false"
-        r = await self._kald(AULA, "api_call", {"uri": uri}, svar=True)
-        if r is None:
+        if (r := await self._api(uri)) is None:  # også Aulas fejlsvar: panelets opslag og første kørsel røres ikke
             return None
         return tolk.opslag(r, self.boern, lambda s: dt_util.as_local(datetime.fromisoformat(s)))
 
@@ -304,13 +313,17 @@ class Aula:
         if poster is None:
             return {"fejl": "Aula svarede ikke"}
         self.v["opslag"] = [p | {"tekst": p["tekst"][:420]} for p in poster[:6]]
-        nye = tolk.nye_opslag(poster, self.t["set_ids"], self.t["foerste"], dt_util.now().date())
+        alle = tolk.nye_opslag(poster, self.t["set_ids"], self.t["foerste"], dt_util.now().date(), maks=len(poster))
+        nye = alle[:5]
         ud = {"antal_hentet": len(poster), "foerste_koersel": self.t["foerste"], "nye": [p["titel"] for p in nye]}
         if proev:
             return ud
-        self.t["set_ids"], self.t["foerste"] = tolk.husk_ids(self.t["set_ids"], poster), False
+        aktiv = bool(self.ai and self.har("opslag"))  # uden AI sendes opslag ikke (for mange beskeder)
+        senere = {p["id"] for p in alle[5:]} if aktiv else set()  # flere end 5 nye: resten tages i næste kørsel – ikke tabt
+        self.t["set_ids"] = tolk.husk_ids(self.t["set_ids"], [p for p in poster if p["id"] not in senere])
+        self.t["foerste"] = False
         await self._gem()  # set før behandling: en fejl i ét opslag må ikke give gentagne beskeder hvert 20. minut
-        for p in nye if self.ai and self.har("opslag") else []:  # uden AI sendes opslag ikke (for mange beskeder)
+        for p in nye if aktiv else []:
             if self.stoppet:
                 break
             try:
@@ -404,7 +417,7 @@ class Aula:
         self.meld()
 
     # ---------- fremmøde, ferie og lukkedage ----------
-    async def hent_fremmoede(self) -> None:
+    async def hent_fremmoede(self, ferie: bool = True) -> None:
         """Planlagte komme/gå-tider (21 dage), ferieanmodninger og lukkedage – kun det, der er slået til, og kun GET."""
         i_dag = dt_util.now().date()
         ids = "&".join(f"childIds[]={b['id']}" for b in self.boern)
@@ -413,11 +426,11 @@ class Aula:
                                 + f"&fromDate={i_dag.isoformat()}&toDate={(i_dag + timedelta(days=20)).isoformat()}")  # 3 uger: ugekortets pile
             if r is not None:
                 self.v["tider"] = tolk.tider(r)
-        if self.har("ferie"):
+        if ferie and self.har("ferie"):
             if (r := await self._api(f"?method=presence.getVacationRegistrationsByChildren&{ids}")) is not None:
                 self.v["ferie"] = tolk.ferie(r, i_dag)
                 self.v["ferie_hentet"] = True
-        if self.har("ferie") or self.har("helligdage"):
+        if ferie and (self.har("ferie") or self.har("helligdage")):
             koder = sorted({b["kode"] for b in self.boern if b.get("kode")})
             if koder and (r := await self._api("?method=presence.getClosedDays&" + "&".join(f"institutionCodes[]={k}" for k in koder))) is not None:
                 self.v["lukket"] = tolk.lukkedage(r, i_dag)
@@ -559,31 +572,28 @@ class Aula:
 
     # ---------- rytme ----------
     async def _tik(self, nu: datetime) -> None:
-        m = nu.minute
-        try:
-            if m % 20 == 0 and OPSLAG_FRA <= nu.hour < OPSLAG_TIL and self.har("opslag"):
-                await self.hent_opslag()
-            if (nu.hour, m) == (FRIDAG_KL, 0) and self.har("helligdage"):
-                await self.fridag_beskeder(nu.date())
-            if m == 5 and nu.hour in (6, 9, 12, 15, 18) and (self.har("fremmoede") or self.har("ferie") or self.har("helligdage")):
-                await self.hent_fremmoede()
-                if self.har("ferie") and nu.hour >= 9:
-                    await self.ferie_paamindelser()
-            if (self.har("skole") and self.ai and (nu.weekday(), nu.hour, m) == (UGE_OVERBLIK[0], UGE_OVERBLIK[1], 0)):
-                await self.ugens_overblik()
-            if m % 30 == 0 and self.har("synk"):
-                await self.synk()
-            if m % 15 == 0:
-                await self.opdater()
-            if (m % 10 == 0 and self.ai and self.har("resume") and nu.weekday() < 5
-                    and self.t["resume_dato"] != nu.date().isoformat() and self._resume_tid() <= (nu.hour, m) and nu.hour < RESUME_SLUT):
-                r = await self.dagens_resume()
-                st = str(r.get("status", ""))
-                if st.startswith("AI'en svarede ikke"):  # højst 3 forsøg om dagen, når AI'en fejler
-                    self._resume_fejl = (nu.date(), (self._resume_fejl[1] + 1) if self._resume_fejl[0] == nu.date() else 1)
-                if "Ingen opslag og intet fremmøde" in st or self._resume_fejl == (nu.date(), 3):
-                    self.t["resume_dato"] = nu.date().isoformat()  # fri, syg eller AI'en nede: prøv ikke igen i dag
-                    await self._gem()
-        except Exception:  # noqa: BLE001 – én fejl i en kørsel må ikke stoppe rytmen
-            _LOGGER.exception("PHome Aula: fejl i den faste kørsel")
+        m, sik = nu.minute, self._sikkert
+        if m % 20 == 0 and OPSLAG_FRA <= nu.hour < OPSLAG_TIL and self.har("opslag"):
+            await sik("hent_opslag", self.hent_opslag)
+        if (nu.hour, m) == (FRIDAG_KL, 0) and self.har("helligdage"):
+            await sik("fridag_beskeder", lambda: self.fridag_beskeder(nu.date()))
+        if m == 5 and nu.hour in (6, 9, 12, 15, 18) and (self.har("fremmoede") or self.har("ferie") or self.har("helligdage")):
+            ferie = nu.hour in FERIE_TIMER  # ferie og lukkedage ændrer sig sjældent: 2×/dag, påmindelser lige efter (friske data)
+            await sik("hent_fremmoede", lambda: self.hent_fremmoede(ferie))
+            if ferie and self.har("ferie"):
+                await sik("ferie_paamindelser", self.ferie_paamindelser)
+        if (self.har("skole") and self.ai and (nu.weekday(), nu.hour, m) == (UGE_OVERBLIK[0], UGE_OVERBLIK[1], 0)):
+            await sik("ugens_overblik", self.ugens_overblik)
+        if m % 30 == 0 and self.har("synk"):
+            await sik("synk", self.synk)
+        if m % 15 == 0:
+            await sik("opdater", self.opdater)
+        if (m % 10 == 0 and self.ai and self.har("resume") and nu.weekday() < 5
+                and self.t["resume_dato"] != nu.date().isoformat() and self._resume_tid() <= (nu.hour, m) and nu.hour < RESUME_SLUT):
+            st = str((await sik("dagens_resume", self.dagens_resume) or {}).get("status", ""))
+            if st.startswith("AI'en svarede ikke"):  # højst 3 forsøg om dagen, når AI'en fejler
+                self._resume_fejl = (nu.date(), (self._resume_fejl[1] + 1) if self._resume_fejl[0] == nu.date() else 1)
+            if "Ingen opslag og intet fremmøde" in st or self._resume_fejl == (nu.date(), 3):
+                self.t["resume_dato"] = nu.date().isoformat()  # fri, syg eller AI'en nede: prøv ikke igen i dag
+                await sik("gem", self._gem)
 
