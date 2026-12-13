@@ -4,6 +4,8 @@ from datetime import date, datetime
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "custom_components" / "phome_aula"))
 import tolk  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+tolk.LOKAL_TZ = ZoneInfo("Europe/Copenhagen")  # som i HA – uafhængigt af maskinens tidszone (GitHub kører i UTC)
 
 B1 = [{"id": 11, "navn": "Ida Test Jensen", "fornavn": "Ida", "institution": "Solsikken", "gruppe": "Mariehønen"}]
 B2 = B1 + [{"id": 12, "navn": "Bo Test Jensen", "fornavn": "Bo", "institution": "Skovskolen", "gruppe": "2.A"}]
@@ -231,11 +233,8 @@ assert t("altid", False, False) and not t("mine", False, True) and t("mine_foer"
 print("test_tolk: ok (delebørn)")
 
 # kalendertider i UTC (fx Google) lægges i lokal tid, før datoen tages
-from zoneinfo import ZoneInfo
-tolk.LOKAL_TZ = ZoneInfo("Europe/Copenhagen")
 assert tolk.samvaer_dage([{"summary": "Ida", "start": "2026-12-13T23:30:00Z", "end": "2026-12-14T23:00:00+00:00"}], "Ida", d0, d0 + timedelta(days=5)) == {"2026-12-14"}
 assert tolk.aftaler([{"summary": "Ida · Tur", "start": "2026-12-14T23:30:00Z"}], ["Ida"])[0]["dato"] == "2026-12-15"
-tolk.LOKAL_TZ = None
 
 # ugenoter: ÆØÅ som HTML-koder eller forkert tegnsæt, og formateringen bevares (linjer, punkter, **fed**)
 assert tolk.ren("Husk gr&oslash;nne &aelig;bler og &Aring;-tur") == "Husk grønne æbler og Å-tur"
