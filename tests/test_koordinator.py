@@ -244,6 +244,12 @@ async def main():
     await ny_besked(hass, "Opfundet", "Lise Holm", "Ida skal have [NAVN_1] med")
     assert "(NAVN-1)" in KALD["ai"][0]["instructions"] and "pladsholder" in a.ai_fejl and not KALD["opret"], a.ai_fejl
     assert [n[2] for n in KALD["notify"]] == ["Opfundet: Ida skal have [NAVN_1] med"] * 2, KALD["notify"]
+    # også et opslag får en kort besked ved pladsholderfejl (ellers var det tabt: det er allerede markeret som set)
+    nulstil()
+    POSTER.insert(0, post(77, "Hastende", "Vi lukker kl. 12 i dag", NU[0]))
+    await a.hent_opslag()
+    assert [n[2] for n in KALD["notify"]] == ["Hastende: Vi lukker kl. 12 i dag"] * 2 and not KALD["opret"], KALD["notify"]
+    POSTER.pop(0)
     type(a).skjul_navne = orig
     AI.update(gem)
     del KAL["calendar.fodselsdage_ida"]

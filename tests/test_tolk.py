@@ -176,5 +176,11 @@ assert tolk.genskab({"resume": "[NAVN_2] og [BARN_1]", "events_json": '[{"titel"
 assert tolk.genskab({"resume": "[NAVN_9]"}, k) is None and tolk.genskab({"resume": "BARN_1 kommer"}, k) is None
 assert tolk.genskab({"events_json": '[{"titel": "[NAVN_1]"}]'}, {"[NAVN_1]": 'Bo "B" \\'})["events_json"] == '[{"titel": "Bo \\"B\\" \\\\"}]'
 assert tolk.kammerat("Ida: 🎂 Bo Hansen (11)") == "Bo Hansen" and tolk.kammerat("Skovtur") == ""
+# AI'ens varianter genkendes; alt pladsholder-agtigt, der ikke kan sættes tilbage → None; også i ikke-tekst
+assert tolk.genskab({"resume": "[barn_1] og [NAVN 2] og [BARN\\_1]"}, k) == {"resume": "Ida og Hans og Ida"}
+assert all(tolk.genskab({"resume": r}, k) is None for r in ("[NAVN]", "[BARN 9]", "BARN\\_1")) and tolk.genskab({"x": ["[NAVN_1]"]}, k) is None
+# navne, der står i promptens faste tekst, skjules aldrig; +45-numre; CPR kun med bindestreg eller i træk; "151226 0900" er ikke CPR
+assert tolk.skjul("Tom og AULA Holm", [], ["Tom", "AULA Holm"], {"Tom", "AULA"}) == ("Tom og AULA Holm", {})
+assert tolk.skjul("Ring +45 1234 5678 d. 151226 0900", [], [])[0] == "Ring [TLF_1] d. 151226 0900"
 
 print("test_tolk: ok")

@@ -23,6 +23,7 @@ from .const import (
     FERIE_TIMER, FRIDAG_KL, RESUME_SLUT, STANDARD_FUNKTIONER, STANDARD_RESUME_TID, UGE_OVERBLIK, VED_MINUTTER,
 )
 
+PLADS_FEJL = "AI'en ændrede pladsholderne for navne"  # så får også et opslag en kort besked i stedet for at forsvinde
 _LOGGER = logging.getLogger(__name__)
 AI_TID = 120
 
@@ -177,7 +178,7 @@ class Aula:
         kort: dict[str, str] = {}
         if self.skjul_navne:
             andre = tolk.navne(self.o.get(CONF_IGNORER)) + tolk.navne(self.o.get(CONF_AFHENTERE)) + list(navne or []) + await self._kammerater()
-            instruktioner, kort = tolk.skjul(instruktioner, [b["navn"] for b in self.boern] + [b["fornavn"] for b in self.boern], andre)
+            instruktioner, kort = tolk.skjul(instruktioner, [b["navn"] for b in self.boern] + [b["fornavn"] for b in self.boern], andre, prompt.SKELET)
             if kort:
                 instruktioner += prompt.PLADSHOLDERE
         try:
@@ -213,7 +214,7 @@ class Aula:
             return None
         if kort and (data := tolk.genskab(data, kort)) is None:  # ændrede eller opfundne pladsholdere: reserven, intet ukendt navn ud
             _LOGGER.warning("PHome Aula: AI-svaret '%s' havde ukendte pladsholdere – bruger reserven", opgave)
-            self.ai_fejl = "AI'en ændrede pladsholderne for navne"
+            self.ai_fejl = PLADS_FEJL
         return data
 
     async def _kald(self, domæne: str, tjeneste: str, data: dict, svar: bool = False) -> Any:
@@ -300,7 +301,7 @@ class Aula:
                   "resume": resume, "handling": handling, "events": evs}
             if proev:
                 return ud
-            if not ok and not kun_vigtigt:  # AI'en svarede ikke: beskeden må ikke forsvinde – som uden AI
+            if not ok and (not kun_vigtigt or self.ai_fejl == PLADS_FEJL):  # AI'en svarede ikke: beskeden må ikke forsvinde – som uden AI
                 await self._send(f"Aula · {afsender or 'Aula'}", f"{emne}: {ren[:200]}" if emne else ren[:200])
                 return ud
             findes = await self._events([self.o[CONF_KALENDER]], 122) if evs and self.o.get(CONF_KALENDER) else {}

@@ -110,8 +110,8 @@ Vælger I en AI i skyen (fx Google Gemini eller OpenAI), får den teksten fra be
 nævne andre børn. Vil I ikke sende teksterne til en AI-tjeneste, så vælg en lokal model (fx Ollama) eller ingen AI. Uden AI får I
 stadig korte beskeder om nye Aula-beskeder, ferie og helligdage, og panelet viser komme/gå.
 
-Valgfrit kan I slå **Skjul navne for AI'en** til (standard fra). Så erstattes kendte navne – jeres børn, afsenderen, navnene i
-felterne Ignorér afsendere og Må hente, og klassekammerater fra Aulas fødselsdagskalender – samt telefonnumre og e-mails med
+Valgfrit kan I slå **Skjul navne for AI'en** til (standard fra). Så erstattes kendte navne skrevet med stort – jeres børn, afsenderen, navnene i
+felterne Ignorér afsendere og Må hente, og klassekammerater fra Aulas fødselsdagskalender – samt telefonnumre (8 cifre i træk, +45-numre eller efter tlf./mobil/ring/sms) og e-mails med
 pladsholdere, og CPR-numre fjernes, før teksten sendes. Navnene sættes tilbage i beskeder og kalender. Det er ikke fuld
 anonymisering: ukendte navne (fx vikarer og børn i andre klasser), stue og institution sendes stadig, og resuméerne kan blive lidt
 mindre præcise. Idéen kommer fra DKAnord.

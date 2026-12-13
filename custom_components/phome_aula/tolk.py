@@ -484,24 +484,25 @@ def ai_tekst(v: object, n: int) -> str:
 
 
 # ---------- skjul navne og numre for AI'en (valgfrit) ----------
-_TOKEN = re.compile(r"\[(BARN|NAVN|TLF|MAIL)_(\d+)\]")
-_REST = re.compile(r"\b(?:BARN|NAVN|TLF|MAIL)_\d+\b")
-_CPR = re.compile(r"(?<!\d)(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d{2}[- ]?\d{4}(?!\d)")
+_TOKEN = re.compile(r"\[\s*(BARN|NAVN|TLF|MAIL)[\s\\_-]*0*(\d+)\s*\]", re.I)  # også "[barn_1]", "[BARN 1]", "[BARN\_1]"
+_REST = re.compile(r"\[\s*(?:BARN|NAVN|TLF|MAIL)[\W_\d]|(?:BARN|NAVN|TLF|MAIL)\\?_\s?\d", re.I)
+_CPR = re.compile(r"(?<!\d)(?:0[1-9]|[12]\d|3[01])(?:0[1-9]|1[0-2])\d{2}-?\d{4}(?!\d)")
 _MAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-_TLF = re.compile(r"(?<![\d-])(?:\+45 ?)?\d{8}(?![\d-])")
+_TLF = re.compile(r"(?<![\d-])(?:\+45 ?)?\d{8}(?![\d-])|\+45 ?(?:\d ?){7}\d(?!\d)")
 _TLF_PAR = re.compile(r"((?:tlf|telefon|mobil|ring|sms)\.?:? ?)((?:\+45 ?)?\d\d(?: \d\d){3})(?!\d)", re.I)  # "tlf. 12 34 56 78" – ikke "uge 49 50 51 52"
 _FOEDSELSDAG_NAVN = re.compile(r"🎂\s*(.+?)\s*\(\d+\)\s*$")
 
 
 def kammerat(summary: object) -> str:
     """Fødselsdagskalenderens begivenhed ("Ida: 🎂 Bo Hansen (11)") → klassekammeratens navn, ellers tom."""
-    m = _FOEDSELSDAG_NAVN.search(str(summary or ""))
+    m = _FOEDSELSDAG_NAVN.search(str(summary or "")[:200])
     return m.group(1) if m else ""
 
 
-def skjul(tekst: str, boern: list[str], navne: list[str]) -> tuple[str, dict[str, str]]:
+def skjul(tekst: str, boern: list[str], navne: list[str], undtag: set[str] = frozenset()) -> tuple[str, dict[str, str]]:
     """Erstat kendte navne (kun med stort, ikke efter en dato som "12. August"), telefon og e-mail med pladsholdere; CPR med ord.
-    Hvert forskelligt stykke tekst får sin egen pladsholder, så præcis det, der stod, sættes tilbage."""
+    Hvert forskelligt stykke tekst får sin egen pladsholder, så præcis det, der stod, sættes tilbage.
+    `undtag`: ord fra promptens faste tekst (fx "Tom", "AULA") – de skjules aldrig, så prompten selv ikke ændres."""
     kort: dict[str, str] = {}
     brugt: dict[tuple[str, str], str] = {}
 
@@ -517,12 +518,12 @@ def skjul(tekst: str, boern: list[str], navne: list[str]) -> tuple[str, dict[str
     tekst = _TLF.sub(lambda m: token("TLF", m.group()), tekst)
     tekst = _TLF_PAR.sub(lambda m: m.group(1) + token("TLF", m.group(2)), tekst)
     def med_fornavn(liste: list[str]) -> list[str]:  # "Lise Hansen (Pædagog)" → "Lise Hansen" og "Lise"
-        ud = [re.sub(r"\s*\(.*?\)\s*$", "", str(n)).strip() for n in liste]
+        ud = [re.sub(r"\s*\(.*?\)\s*$", "", str(n)[:200]).strip() for n in liste]
         return ud + [n.split()[0] for n in ud if " " in n]
 
     boern = med_fornavn(boern)
     alle = {n: "BARN" for n in boern if n} | {n: "NAVN" for n in med_fornavn(navne) if n and n not in boern}
-    alle = {n: s for n, s in alle.items() if len(n) > 1 and n[0].isupper() and n != "Aula"}
+    alle = {n: s for n, s in alle.items() if len(n) > 1 and n[0].isupper() and not set(n.split()) & undtag}
     if alle:
         mønster = re.compile(r"(?<![\w])(?<!\d\. )(" + "|".join(re.escape(n) for n in sorted(alle, key=len, reverse=True)) + r")(?=s?(?!\w))")
         tekst = mønster.sub(lambda m: token(alle[m.group(1)], m.group(1)), tekst)
@@ -536,8 +537,8 @@ def genskab(svar: dict, kort: dict[str, str]) -> dict | None:
     for k, v in svar.items():
         if isinstance(v, str):
             f = (lambda s: json.dumps(s, ensure_ascii=False)[1:-1]) if k == "events_json" else (lambda s: s)
-            v = _TOKEN.sub(lambda m: f(kort[m.group()]) if m.group() in kort else m.group(), v)
-            if _REST.search(v):
-                return None
+            v = _TOKEN.sub(lambda m: f(kort[t]) if (t := f"[{m.group(1).upper()}_{int(m.group(2))}]") in kort else m.group(), v)
+        if _REST.search(v if isinstance(v, str) else str(v)):
+            return None
         ud[k] = v
     return ud
