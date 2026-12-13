@@ -72,7 +72,8 @@ På telefonen har panelet Home Assistants menuknap (☰), så I kan komme videre
 ## Krav
 
 - Home Assistant 2026.11 eller nyere.
-- [Aula-integrationen](https://github.com/scaarup/aula), sat op og logget ind med MitID (forælder).
+- [Aula-integrationen](https://github.com/scaarup/aula), sat op og logget ind med MitID (forælder) – **eller** et almindeligt
+  ForældreIntra-login (se [ForældreIntra](#forældreintra-eksperimentel)). Begge dele kan bruges samtidig.
 
 ## Valgfrit
 
@@ -130,12 +131,30 @@ PHome Aula gemmer kun det, panelet viser (seneste resumé og behandlede opslag),
 - **OpenStreetMap:** ved opsætningen af afhentningsvagten sendes kun institutionens navn og kommune til OpenStreetMap (Nominatim) –
   aldrig børnenes navne eller jeres position. Telefonernes placering bruges kun lokalt.
 
+## ForældreIntra (eksperimentel)
+
+Mange privat- og friskoler bruger ForældreIntra (SkoleIntra) i stedet for Aula. Ved opsætningen (og senere under Indstillinger)
+vælger I **Aula**, **ForældreIntra** eller **begge**.
+
+- **Det virker:** nye ForældreIntra-beskeder læses af AI'en ligesom Aula-beskeder – kort besked på telefonen, aktiviteter i
+  kalenderen og **Skjul navne** (hvis slået til). Uden AI: kort besked med afsender og første linjer.
+- **Det virker ikke (endnu):** ugeplan, lektier, opslag, dagens resumé, komme/gå, afhentningsvagt, ferie og lukkedage – de bygger på Aula.
+- **Login:** skolens adresse (fx `minskole` for minskole.m.skoleintra.dk), brugernavn og adgangskode. UNI-Login og MitID virker ikke.
+  Adgangskoden gemmes i Home Assistant og sendes kun til skolens egen ForældreIntra-adresse.
+- **Skånsomt:** beskeder hentes hvert 20. minut mellem kl. 6 og 20. PHome Aula markerer aldrig beskeder som læst, sender aldrig noget
+  til skolen og udfylder aldrig formularer for jer. Afviser ForældreIntra adgangskoden, stopper hentningen (så kontoen ikke spærres),
+  og der kommer en reparation under Indstillinger.
+- **Ikke prøvet mod en rigtig skole af udvikleren.** Siderne er bygget efter, hvad andre åbne ForældreIntra-projekter beskriver, og
+  prøvet mod en simuleret skole. Virker det ikke, så opret et issue med **diagnostikken** (Indstillinger → Enheder og tjenester →
+  PHome Aula → ⋮ → Download diagnostik). Den viser kun tal og fejlkoder – aldrig adresse, brugernavn, navne eller beskeder.
+
 ## Tjenester
 
 | Tjeneste | Gør |
 |---|---|
 | `phome_aula.dagens_resume` | Lav og send dagens resumé nu (`proev: true` sender intet) |
 | `phome_aula.hent_opslag` | Hent og behandl nye opslag nu |
+| `phome_aula.hent_foraeldreintra` | Hent og behandl nye ForældreIntra-beskeder nu (`proev: true` viser kun nye) |
 | `phome_aula.ugens_overblik` | Lav og send skoleugens overblik nu (kræver AI) |
 | `phome_aula.synk_kalendere` | Kopiér manglende Aula-aftaler til kalenderen nu |
 | `phome_aula.proev_besked` | Lad AI'en læse en tekst og vis tolkningen – intet oprettes eller sendes |
@@ -158,6 +177,10 @@ PHome Aula gemmer kun det, panelet viser (seneste resumé og behandlede opslag),
 Stor tak til [scaarup](https://github.com/scaarup) for [Aula-integrationen](https://github.com/scaarup/aula). Den klarer
 MitID-login og al kontakt med Aula – PHome Aula ville ikke findes uden den. Giv gerne også Aula-integrationen en stjerne.
 
+ForældreIntra-delen er skrevet fra bunden, men bygger på, hvad andre har fundet ud af om ForældreIntras sider – tak til
+[CagosDk/ha-foraeldreintra](https://github.com/CagosDk/ha-foraeldreintra), [tobiaslindgreen/fintra](https://github.com/tobiaslindgreen/fintra),
+[fezdk/pyskoleintra](https://github.com/fezdk/pyskoleintra) og [svalgaard/fskintra](https://github.com/svalgaard/fskintra).
+
 ## English summary
 
 PHome Aula is an unofficial companion for the [Aula integration](https://github.com/scaarup/aula) (Danish school and day-care
@@ -169,5 +192,8 @@ shows the day at a glance. Shadow mode is on by default (no notifications or cal
 receives the text of messages and posts (which can mention other children) – pick a local model or no AI if you prefer. The optional
 "Hide names from the AI" (off by default) replaces known names, phone numbers and e-mails with placeholders before sending, and puts them back afterwards.
 
-**Requires** the [Aula integration](https://github.com/scaarup/aula) by scaarup (it handles the MitID login) – big thanks to scaarup. Step-by-step guide with
+**Experimental:** ForældreIntra (SkoleIntra, used by many private schools) can be chosen instead of, or together with, Aula – messages only,
+with an ordinary username and password; not yet tested against a real school by the developer.
+
+**Requires** the [Aula integration](https://github.com/scaarup/aula) by scaarup (or a ForældreIntra login) (it handles the MitID login) – big thanks to scaarup. Step-by-step guide with
 pictures (Danish): [docs/INSTALLATION.md](docs/INSTALLATION.md).

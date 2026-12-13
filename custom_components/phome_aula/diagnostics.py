@@ -1,7 +1,7 @@
 """Diagnostik-download (Indstillinger → Enheder og tjenester → PHome Aula → ⋮ → Download diagnostik) til fejlrapporter.
 
 Kun det, der står her, kommer med – tal, indstillinger og tilstande. Aldrig navne, beskeder, institutioner, steder,
-personer eller entitets-id'er (Aulas sensorer bærer barnets og institutionens navn).
+personer eller entitets-id'er (Aulas sensorer bærer barnets og institutionens navn) – og aldrig ForældreIntra-adresse, brugernavn eller adgangskode.
 """
 from __future__ import annotations
 
@@ -22,7 +22,10 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         boern.append({"sensor": bool(eid), "tilstand": (s.state if s.state != "Syg" else "skjult") if s else None,  # sygdom er helbredsdata
                       "komme_gaa": bool(s and s.attributes.get("institutionProfileId"))})
     return {
+        "kilder": [k for k in ("aula", "intra") if (k == "aula" and a.aula) or (k == "intra" and a.intra_boern)],
         "aula_api_call": hass.services.has_service(AULA, "api_call"),
+        "foraeldreintra": {"boern": len(a.intra_boern), "fejl": a.intra_fejl, "set": a.intra.diag if a.intra else {},
+                           "behandlede": len(a.t.get("fi_set") or []), "foerste": a.t.get("fi_foerste")} if a.intra_boern else None,
         "besked_sensor": besked.state if besked else None,
         "indstillinger": {"funktioner": [f for f in FUNKTIONER if a.har(f)],
                           "skygge": a.skygge, "tema": o.get(CONF_TEMA), "resume_tid": o.get(CONF_RESUME_TID), "ai": bool(a.ai), "skjul_navne": a.skjul_navne,

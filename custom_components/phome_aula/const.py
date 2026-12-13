@@ -25,6 +25,10 @@ CONF_TEMA = "tema"
 CONF_IKONER = "ikoner"  # barn-id → emoji i panelet ("" = forbogstavet). Mangler barnet: gættes ud fra stuen (tolk.gaet_ikon)
 TEMAER = ("taskehuset", "solnedgang", "hav")  # panelets farvetemaer; første er standard
 CONF_SKJUL = "skjul_navne"  # valgfri (standard fra): kendte navne og numre erstattes med pladsholdere, før teksten går til AI'en
+CONF_KILDER = "kilder"  # skolens system: "aula" og/eller "intra" (ForældreIntra, eksperimentel). Mangler: kun Aula (ældre opsætninger)
+KILDER = ("aula", "intra")
+CONF_INTRA = "intra"  # {skole: <skole>.m.skoleintra.dk, brugernavn, adgangskode}
+AULA_FUNKTIONER = ("opslag", "resume", "fremmoede", "afhentning", "ferie", "skole", "helligdage", "synk")  # kræver Aula
 CONF_SKYGGE = "skygge"  # True: læser og viser alt, men sender ingen beskeder og skriver intet i kalenderen
 
 STANDARD_RESUME_TID = "15:30:00"

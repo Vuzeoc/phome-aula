@@ -22,6 +22,12 @@ hent_opslag:
       default: false
       selector:
         boolean:
+hent_foraeldreintra:
+  fields:
+    proev:
+      default: false
+      selector:
+        boolean:
 proev_besked:
   fields:
     afsender:

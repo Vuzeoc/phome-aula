@@ -2,8 +2,31 @@
   "config": {
     "step": {
       "user": {
+        "title": "Hvilket system bruger skolen?",
+        "description": "Vælg Aula, ForældreIntra eller begge. ForældreIntra er eksperimentel: den er ikke prøvet mod en rigtig skole af udvikleren, så meld gerne tilbage, hvad der virker, og hvad der ikke gør.",
+        "data": {
+          "kilder": "Skolens system"
+        },
+        "data_description": {
+          "kilder": "ForældreIntra (også kaldet SkoleIntra) bruges af mange privat- og friskoler. Det kan tilføjes eller fjernes senere."
+        }
+      },
+      "intra": {
+        "title": "ForældreIntra (eksperimentel)",
+        "description": "Log ind med det almindelige brugernavn og den almindelige adgangskode til ForældreIntra (UNI-Login og MitID virker ikke). PHome Aula læser kun beskeder, markerer dem aldrig som læst og sender aldrig noget til skolen. Adgangskoden sendes kun til skolens egen ForældreIntra-adresse.",
+        "data": {
+          "skole": "Skolens adresse",
+          "brugernavn": "Brugernavn",
+          "adgangskode": "Adgangskode"
+        },
+        "data_description": {
+          "skole": "Første del af adressen, I logger ind på, fx minskole for minskole.m.skoleintra.dk.",
+          "adgangskode": "I indstillingerne: lad feltet stå tomt for at beholde den gemte adgangskode."
+        }
+      },
+      "valg": {
         "title": "PHome Aula",
-        "description": "Børn fundet i Aula: {boern}. Alt kan rettes bagefter. Skyggetilstand er slået til fra start: PHome Aula læser og viser alt, men sender ingen beskeder og skriver intet i kalendere, før du slår den fra.",
+        "description": "Børn fundet: {boern}. Alt kan rettes bagefter. Skyggetilstand er slået til fra start: PHome Aula læser og viser alt, men sender ingen beskeder og skriver intet i kalendere, før du slår den fra. For ForældreIntra-børn virker kun beskeder (funktioner om Aula kræver Aula).",
         "data": {
           "boern": "Børn",
           "funktioner": "Funktioner",
@@ -48,12 +71,40 @@
     "error": {
       "mindst_et_barn": "Vælg mindst ét barn.",
       "ikke_emoji": "Brug én emoji (ingen bogstaver eller tal).",
-      "styrer": "Denne samtaleagent må styre Home Assistant. En besked kunne narre den til at gøre noget i huset. Vælg en AI Task eller en agent uden styring."
+      "styrer": "Denne samtaleagent må styre Home Assistant. En besked kunne narre den til at gøre noget i huset. Vælg en AI Task eller en agent uden styring.",
+      "mindst_en_kilde": "Vælg mindst ét system.",
+      "intra_adresse": "Skriv skolens ForældreIntra-adresse, fx minskole eller minskole.m.skoleintra.dk.",
+      "intra_login": "ForældreIntra afviste brugernavnet eller adgangskoden.",
+      "intra_kontakt": "ForældreIntra beder jer bekræfte jeres kontaktoplysninger. Log ind på skolens ForældreIntra i en browser, bekræft dem, og prøv igen.",
+      "intra_forbindelse": "ForældreIntra svarede ikke, eller login-siden blev ikke genkendt. Prøv igen senere; bliver det ved, så meld det (diagnostikken viser, hvad der blev set – uden navne)."
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "Hvilket system bruger skolen?",
+        "description": "Vælg Aula, ForældreIntra eller begge. ForældreIntra er eksperimentel: den er ikke prøvet mod en rigtig skole af udvikleren, så meld gerne tilbage, hvad der virker, og hvad der ikke gør.",
+        "data": {
+          "kilder": "Skolens system"
+        },
+        "data_description": {
+          "kilder": "ForældreIntra (også kaldet SkoleIntra) bruges af mange privat- og friskoler. Det kan tilføjes eller fjernes senere."
+        }
+      },
+      "intra": {
+        "title": "ForældreIntra (eksperimentel)",
+        "description": "Log ind med det almindelige brugernavn og den almindelige adgangskode til ForældreIntra (UNI-Login og MitID virker ikke). PHome Aula læser kun beskeder, markerer dem aldrig som læst og sender aldrig noget til skolen. Adgangskoden sendes kun til skolens egen ForældreIntra-adresse.",
+        "data": {
+          "skole": "Skolens adresse",
+          "brugernavn": "Brugernavn",
+          "adgangskode": "Adgangskode"
+        },
+        "data_description": {
+          "skole": "Første del af adressen, I logger ind på, fx minskole for minskole.m.skoleintra.dk.",
+          "adgangskode": "I indstillingerne: lad feltet stå tomt for at beholde den gemte adgangskode."
+        }
+      },
+      "valg": {
         "title": "PHome Aula",
         "data": {
           "boern": "Børn",
@@ -96,7 +147,12 @@
     "error": {
       "mindst_et_barn": "Vælg mindst ét barn.",
       "ikke_emoji": "Brug én emoji (ingen bogstaver eller tal).",
-      "styrer": "Denne samtaleagent må styre Home Assistant. En besked kunne narre den til at gøre noget i huset. Vælg en AI Task eller en agent uden styring."
+      "styrer": "Denne samtaleagent må styre Home Assistant. En besked kunne narre den til at gøre noget i huset. Vælg en AI Task eller en agent uden styring.",
+      "mindst_en_kilde": "Vælg mindst ét system.",
+      "intra_adresse": "Skriv skolens ForældreIntra-adresse, fx minskole eller minskole.m.skoleintra.dk.",
+      "intra_login": "ForældreIntra afviste brugernavnet eller adgangskoden.",
+      "intra_kontakt": "ForældreIntra beder jer bekræfte jeres kontaktoplysninger. Log ind på skolens ForældreIntra i en browser, bekræft dem, og prøv igen.",
+      "intra_forbindelse": "ForældreIntra svarede ikke, eller login-siden blev ikke genkendt. Prøv igen senere; bliver det ved, så meld det (diagnostikken viser, hvad der blev set – uden navne)."
     }
   },
   "entity": {
@@ -126,6 +182,12 @@
         "taskehuset": "Taskehuset (blå og grøn som logoet)",
         "solnedgang": "Solnedgang (varm koral og abrikos)",
         "hav": "Hav (petrol og turkis)"
+      }
+    },
+    "kilder": {
+      "options": {
+        "aula": "Aula",
+        "intra": "ForældreIntra (eksperimentel: kun beskeder)"
       }
     }
   },
@@ -195,6 +257,26 @@
           "description": ""
         }
       }
+    },
+    "hent_foraeldreintra": {
+      "name": "Hent ForældreIntra-beskeder",
+      "description": "Hent og behandl nye ForældreIntra-beskeder nu (eksperimentel).",
+      "fields": {
+        "proev": {
+          "name": "Kun prøve",
+          "description": "Vis nye beskeder, men behandl intet."
+        }
+      }
+    }
+  },
+  "issues": {
+    "intra_login": {
+      "title": "ForældreIntra afviste login",
+      "description": "PHome Aula er holdt op med at hente ForældreIntra-beskeder, fordi brugernavnet eller adgangskoden blev afvist (gentagne forsøg kunne spærre kontoen). Åbn PHome Aulas indstillinger, og skriv adgangskoden igen."
+    },
+    "intra_kontakt": {
+      "title": "ForældreIntra vil have kontaktoplysninger bekræftet",
+      "description": "PHome Aula er holdt op med at hente ForældreIntra-beskeder. Log ind på skolens ForældreIntra i en browser, bekræft jeres kontaktoplysninger, og åbn og gem derefter PHome Aulas indstillinger."
     }
   }
 }

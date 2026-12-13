@@ -115,6 +115,9 @@ async def flow(hass, **valg):
     r = await hass.config_entries.flow.async_init("phome_aula", context={"source": "user"})
     if r["type"] != "form":
         return r
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"kilder": ["aula"]})  # trin 1: skolens system
+    if r["type"] != "form":
+        return r
     return await hass.config_entries.flow.async_configure(r["flow_id"], {"boern": ["11"], **valg})
 
 
@@ -145,6 +148,9 @@ async def main():
 
     hass = await ny_hass()
     r = await hass.config_entries.flow.async_init("phome_aula", context={"source": "user"})
+    assert r["step_id"] == "user" and r["data_schema"]({})["kilder"] == ["aula"], r  # Aula findes: Aula er foreslået
+    assert (await hass.config_entries.flow.async_configure(r["flow_id"], {"kilder": []}))["errors"] == {"kilder": "mindst_en_kilde"}
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"kilder": ["aula"]})
     assert r["type"] == "form" and r["description_placeholders"]["boern"] == "Ida Test Jensen"
     sys.modules["custom_components.phome_aula.sted"].find = falsk_find  # intet netværk i testen
     forslag = {str(k): (k.description or {}).get("suggested_value") for k in r["data_schema"].schema}
@@ -417,10 +423,17 @@ async def main():
     assert [f["titel"] for f in at["ferie"]] == ["Dagene op til jul"] and at["ferie"][0]["barn"] == "Ida"  # sommer er slut
     assert at["ferie"][0]["note"] == "Hej forældre"
     assert at["lukket"] == [{"kode": "T999", "fra": "2026-12-24", "til": "2026-12-24", "titel": "Juleaften"}], at["lukket"]
-    a.boern.append({"id": 99, "fornavn": "Bo", "institution": "Skolen", "kode": "S1"})  # to institutioner: lukkedagen får sit sted
+    a.alle_boern.append({"id": 99, "fornavn": "Bo", "institution": "Skolen", "kode": "S1"})  # to institutioner: lukkedagen får sit sted
     await a.hent_fremmoede()
     assert a.v["lukket"][0]["titel"] == "Juleaften (Solsikken)" and a.v["lukket"][0]["sted"] == "Solsikken", a.v["lukket"]
-    a.boern.pop()
+    a.alle_boern.pop()
+    a.alle_boern.append({"id": "fi_7", "navn": "Bo Intra", "fornavn": "Bo", "institution": "testskole", "gruppe": "", "kilde": "intra", "sti": "/parent/7/Bo"})
+    KALD["api"].clear()
+    await a.hent_fremmoede()
+    await a.hent_opslag(proev=True)
+    assert KALD["api"] and not any("fi_7" in u for u in KALD["api"]), KALD["api"]  # begge systemer: ForældreIntra-børn kommer aldrig i Aula-kald
+    assert [b["fornavn"] for b in a.status()] == ["Ida"] and [b["fornavn"] for b in a.status(med_intra=True)] == ["Bo", "Ida"]
+    a.alle_boern.pop()
     await a.hent_fremmoede()
     await a.ferie_paamindelser()
     assert len(KALD["notify"]) == 2 and "Dagene op til jul" in KALD["notify"][0][1] and "18.12" in KALD["notify"][0][2], KALD["notify"]
@@ -510,6 +523,7 @@ async def main():
     # --- ikoner: gættet ud fra stuen, kan ændres under Indstillinger (eget trin) ---
     assert entry.runtime_data.status()[0]["ikon"] == "🐞"
     r = await hass.config_entries.options.async_init(entry.entry_id)
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {"kilder": ["aula"]})
     r = await hass.config_entries.options.async_configure(r["flow_id"], {k: v for k, v in entry.options.items() if k in (
         "boern", "funktioner", "notify", "kalender", "ai_task", "resume_tid", "tema", "skygge")} | {"boern": ["11"]})
     assert r["step_id"] == "ikoner" and "Ida Test Jensen" in str(r["data_schema"].schema), r

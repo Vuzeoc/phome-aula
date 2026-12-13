@@ -46,7 +46,7 @@ class Status(SensorEntity):
         besked = ({"emne": tolk.ren(m.attributes.get("subject")), "afsender": tolk.ren(m.attributes.get("sender")),
                    "tekst": tolk.ren(m.attributes.get("text"))[:600]} if m and m.state == "on" else None)
         return copy.deepcopy({
-            "boern": a.status(),
+            "boern": a.status(med_intra=True),
             "besked": besked, "seneste": a.t["seneste"], "resume": a.t["resume"],
             "aftaler": a.v["aftaler"], "samtaler": a.v["samtaler"], "opslag": a.v["opslag"] if a.har("opslag") else [],
             "opdateret": a.v.get("opdateret"),

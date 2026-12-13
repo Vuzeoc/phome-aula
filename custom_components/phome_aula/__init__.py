@@ -16,7 +16,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
-from .const import AULA, DOMAIN
+from .const import AULA, CONF_KILDER, DOMAIN
 from .koordinator import Aula
 
 HER = Path(__file__).parent
@@ -46,6 +46,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def opslag(call: ServiceCall) -> ServiceResponse:
         return await _aula(hass).hent_opslag(proev=call.data["proev"])
 
+    async def intra_hent(call: ServiceCall) -> ServiceResponse:
+        return await _aula(hass).hent_intra(proev=call.data["proev"])
+
     async def uge(call: ServiceCall) -> ServiceResponse:
         return await _aula(hass).ugens_overblik(tvang=True, proev=call.data["proev"])
 
@@ -54,6 +57,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, "dagens_resume", resume, proev, SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, "synk_kalendere", synk, proev, SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, "hent_opslag", opslag, proev, SupportsResponse.OPTIONAL)
+    hass.services.async_register(DOMAIN, "hent_foraeldreintra", intra_hent, proev, SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, "proev_besked", proev_besked, vol.Schema({
         vol.Optional("afsender", default=""): cv.string, vol.Optional("emne", default=""): cv.string, vol.Required("tekst"): cv.string}),
         SupportsResponse.ONLY)
@@ -61,7 +65,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    if not hass.services.has_service(AULA, "api_call"):  # Aula-integrationen er ikke startet (endnu)
+    if "aula" in (entry.data | entry.options).get(CONF_KILDER, ["aula"]) and not hass.services.has_service(AULA, "api_call"):  # Aula ikke startet (endnu)
         raise ConfigEntryNotReady(translation_domain=DOMAIN, translation_key="aula_mangler")
     a = Aula(hass, entry)
     await a.start()

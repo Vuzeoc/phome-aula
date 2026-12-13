@@ -11,14 +11,17 @@ from typing import Any, Callable
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util, slugify
 
-from . import prompt, sted, tolk
+import aiohttp
+
+from . import intra, prompt, sted, tolk
 from .const import (
-    AULA, BESKED_SENSOR, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_FUNKTIONER, CONF_IGNORER, CONF_IKONER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER,
+    AULA, AULA_FUNKTIONER, BESKED_SENSOR, CONF_INTRA, CONF_KILDER, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_FUNKTIONER, CONF_IGNORER, CONF_IKONER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER,
     CONF_RESUME_TID, CONF_SKJUL, CONF_SKYGGE, CONF_STEDER, CONF_VOKSNE, DOMAIN, FERIE_VARSEL_DAGE, GAAET, OPSLAG_FRA, OPSLAG_TIL, RESUME_SENEST,
     FERIE_TIMER, FRIDAG_KL, RESUME_SLUT, STANDARD_FUNKTIONER, STANDARD_RESUME_TID, UGE_OVERBLIK, VED_MINUTTER,
 )
@@ -56,6 +59,9 @@ class Aula:
         self._resume_fejl: tuple = (None, 0)  # (dato, mislykkede resumé-forsøg)  # sat ved unload: en kørsel, der stadig er i gang, må ikke sende eller gemme mere
         self.ai_fejl = ""
         self._kam: tuple = (None, [])  # (dato, klassekammeraters navne fra fødselsdagskalenderen)
+        self._intra_laas = asyncio.Lock()
+        self.intra: intra.Klient | None = None
+        self.intra_fejl = ""  # kode fra intra.IntraFejl; login/kontakt-fejl stopper hentningen til opsætningen gemmes igen
 
     # ---------- opsætning ----------
     @property
@@ -63,8 +69,21 @@ class Aula:
         return self.entry.data | self.entry.options
 
     @property
-    def boern(self) -> list[dict]:
+    def alle_boern(self) -> list[dict]:
         return self.o[CONF_BOERN]
+
+    @property
+    def boern(self) -> list[dict]:
+        """Aula-børnene (alt, der kalder Aula, bruger kun dem)."""
+        return [b for b in self.alle_boern if b.get("kilde") != "intra"]
+
+    @property
+    def intra_boern(self) -> list[dict]:
+        return [b for b in self.alle_boern if b.get("kilde") == "intra"]
+
+    @property
+    def aula(self) -> bool:
+        return "aula" in self.o.get(CONF_KILDER, ["aula"])
 
     @property
     def skygge(self) -> bool:
@@ -79,8 +98,8 @@ class Aula:
         return bool(self.o.get(CONF_SKJUL, False))
 
     def har(self, funktion: str) -> bool:
-        """Er funktionen slået til (opsætningens 'Funktioner')?"""
-        return funktion in self.o.get(CONF_FUNKTIONER, STANDARD_FUNKTIONER)
+        """Er funktionen slået til (opsætningens 'Funktioner')? Aulas egne funktioner kun, når Aula er valgt."""
+        return funktion in self.o.get(CONF_FUNKTIONER, STANDARD_FUNKTIONER) and (self.aula or funktion not in AULA_FUNKTIONER)
 
     @property
     def uden_foedselsdage(self) -> bool:
@@ -89,12 +108,17 @@ class Aula:
     async def start(self) -> None:
         gemt = await self._store.async_load()
         self.t = {"fp": "", "set_ids": [], "foerste": True, "resume_dato": "", "resume": {}, "seneste": {}, "ved": {},
-                  "ferie_mindet": {}, "uge_dato": "", "uge": {}} | (gemt or {})
+                  "ferie_mindet": {}, "uge_dato": "", "uge": {}, "fi_set": [], "fi_foerste": True} | (gemt or {})
         if gemt is None:  # ny installation: den besked, der står nu, er gammel – den behandles ikke
             self.t["fp"] = self._fp() or ""
             await self._gem()
         lyt = self.entry.async_on_unload
-        lyt(async_track_state_change_event(self.hass, [BESKED_SENSOR], self._besked_aendret))
+        if self.aula:
+            lyt(async_track_state_change_event(self.hass, [BESKED_SENSOR], self._besked_aendret))
+        if self.intra_boern and (fi := self.o.get(CONF_INTRA)):  # egen cookie-krukke: ForældreIntra-login blandes ikke med andet
+            session = async_create_clientsession(self.hass, cookie_jar=aiohttp.CookieJar())
+            lyt(session.close)  # genindlæsning efterlader ingen åbne forbindelser
+            self.intra = intra.Klient(session, fi["skole"], fi["brugernavn"], fi["adgangskode"])
         lyt(async_track_time_change(self.hass, self._tik, second=tolk.jitter(self.entry.entry_id)))
         self._lyt_boern()
         if self.har("afhentning") and self.o.get(CONF_STEDER) and self.personer():
@@ -120,6 +144,8 @@ class Aula:
 
     async def _efter_start(self, _now=None) -> None:
         self._lyt_boern()
+        if self.intra and self.har("beskeder"):
+            await self._sikkert("hent_intra", self.hent_intra)
         if self.har("opslag") or self.har("resume"):
             await self._sikkert("hent_opslag", self.hent_opslag)
         await self._sikkert("opdater", self.opdater)
@@ -178,7 +204,7 @@ class Aula:
         kort: dict[str, str] = {}
         if self.skjul_navne:
             andre = tolk.navne(self.o.get(CONF_IGNORER)) + tolk.navne(self.o.get(CONF_AFHENTERE)) + list(navne or []) + await self._kammerater()
-            instruktioner, kort = tolk.skjul(instruktioner, [b["navn"] for b in self.boern] + [b["fornavn"] for b in self.boern], andre, prompt.SKELET)
+            instruktioner, kort = tolk.skjul(instruktioner, [b["navn"] for b in self.alle_boern] + [b["fornavn"] for b in self.alle_boern], andre, prompt.SKELET)
             if kort:
                 instruktioner += prompt.PLADSHOLDERE
         try:
@@ -276,7 +302,7 @@ class Aula:
             _LOGGER.exception("PHome Aula: beskeden kunne ikke behandles")
             await self._send("Aula · ny besked", "Der er en ny besked i Aula, som PHome Aula ikke kunne læse. Åbn Aula.")
 
-    async def behandl(self, afsender: str, emne: str, tekst: str, kun_vigtigt: bool = False, proev: bool = False) -> dict:
+    async def behandl(self, afsender: str, emne: str, tekst: str, kun_vigtigt: bool = False, proev: bool = False, kilde: str = "Aula") -> dict:
         """En Aula-besked eller et opslag: AI'en tolker, aftaler i kalenderen, besked til telefonerne. proev=True ændrer intet."""
         async with self._laas:
             ren = tolk.ren(tekst)
@@ -288,21 +314,21 @@ class Aula:
                 if not proev and not kun_vigtigt:
                     self.t["seneste"] = {"afsender": afsender, "emne": emne, "resume": ren[:250], "tid": dt_util.now().isoformat()}
                     await self._gem()
-                    await self._send(f"Aula · {afsender or 'Aula'}", f"{emne}: {ren[:200]}" if emne else ren[:200])
+                    await self._send(f"{kilde} · {afsender or kilde}", f"{emne}: {ren[:200]}" if emne else ren[:200])
                 return ud
-            svar = await self._ai("Aula besked", prompt.besked(self.boern, i_dag, afsender, emne, ren, self.uden_foedselsdage), prompt.BESKED,
+            svar = await self._ai("Aula besked", prompt.besked(self.alle_boern, i_dag, afsender, emne, ren, self.uden_foedselsdage), prompt.BESKED,
                                 [afsender])
             ok = svar is not None
             resume = tolk.ai_tekst((svar or {}).get("resume"), 300)
             handling = tolk.ai_tekst((svar or {}).get("handling"), 300)
             relevant = ok and svar.get("relevant") == "ja"  # "nej": heller ingen aftaler i kalenderen
-            evs = tolk.events((svar or {}).get("events_json"), self.boern, i_dag, self.uden_foedselsdage) if relevant else []
+            evs = tolk.events((svar or {}).get("events_json"), self.alle_boern, i_dag, self.uden_foedselsdage) if relevant else []
             ud = {"ai_ok": ok, "relevant": relevant, "haster": ok and svar.get("haster") == "ja",
                   "resume": resume, "handling": handling, "events": evs}
             if proev:
                 return ud
             if not ok and (not kun_vigtigt or self.ai_fejl == PLADS_FEJL):  # AI'en svarede ikke: beskeden må ikke forsvinde – som uden AI
-                await self._send(f"Aula · {afsender or 'Aula'}", f"{emne}: {ren[:200]}" if emne else ren[:200])
+                await self._send(f"{kilde} · {afsender or kilde}", f"{emne}: {ren[:200]}" if emne else ren[:200])
                 return ud
             findes = await self._events([self.o[CONF_KALENDER]], 122) if evs and self.o.get(CONF_KALENDER) else {}
             if self.o.get(CONF_KALENDER) in findes:  # kunne kalenderen ikke læses, oprettes intet (ellers dubletter)
@@ -319,7 +345,7 @@ class Aula:
                 if not kun_vigtigt or ud["haster"] or handling or evs:
                     tekst_ud = resume + (f" {handling}" if handling and handling not in resume else "") + (
                         f" I kalenderen: {', '.join(e['titel'] for e in evs)}." if evs and self.o.get(CONF_KALENDER) else "")
-                    await self._send(f"Aula · {afsender or 'Aula'}{' · HASTER' if ud['haster'] else ''}", tekst_ud, ud["haster"])
+                    await self._send(f"{kilde} · {afsender or kilde}{' · HASTER' if ud['haster'] else ''}", tekst_ud, ud["haster"])
             return ud
 
     # ---------- opslag ----------
@@ -359,10 +385,64 @@ class Aula:
                 _LOGGER.exception("PHome Aula: et opslag kunne ikke behandles")
         return ud
 
+    # ---------- ForældreIntra (eksperimentel) ----------
+    async def hent_intra(self, proev: bool = False) -> dict:
+        async with self._intra_laas:
+            return await self._hent_intra(proev)
+
+    async def _hent_intra(self, proev: bool) -> dict:
+        """Nye beskeder i ForældreIntra → samme behandling som Aula-beskeder. Højst 5 pr. kørsel; resten næste gang."""
+        if not self.intra:
+            return {"fejl": "ForældreIntra er ikke sat op"}
+        if self.intra_fejl in (intra.LoginFejl.kode, intra.KontaktFejl.kode):  # prøv ikke igen: en afvist adgangskode kan spærre kontoen
+            return {"fejl": self.intra_fejl}
+        fundet: dict[str, tuple[str, dict]] = {}
+        try:
+            for b in self.intra_boern:
+                for k in await self.intra.samtaler(b["sti"]):
+                    fundet.setdefault(k["id"], (b["sti"], k))
+        except intra.IntraFejl as e:
+            self.intra_fejl, self.intra.diag["fejl"] = e.kode, f"{e.kode}: {e}"
+            if isinstance(e, (intra.LoginFejl, intra.KontaktFejl)):
+                ir.async_create_issue(self.hass, DOMAIN, "intra_login", is_fixable=False, severity=ir.IssueSeverity.ERROR,
+                                      translation_key=e.kode)
+                await self._send("ForældreIntra", "PHome Aula kan ikke logge ind i ForældreIntra. Se Indstillinger → Reparationer.")
+            else:
+                _LOGGER.warning("PHome Aula: ForældreIntra svarede ikke (%s)", e.kode)
+            self.meld()
+            return {"fejl": e.kode}
+        self.intra_fejl = ""
+        ir.async_delete_issue(self.hass, DOMAIN, "intra_login")  # også efter genindlæsning (ny adgangskode i Indstillinger)
+        kendte = set(self.t["fi_set"])
+        nye = [v for i, v in fundet.items() if i not in kendte]
+        ud = {"samtaler": len(fundet), "foerste_koersel": self.t["fi_foerste"], "nye": [k["emne"] for _, k in nye]}
+        if proev:
+            return ud
+        tag = nye[:5] if not self.t["fi_foerste"] else []  # første kørsel: det, der allerede står, er gammelt
+        senere = {k["id"] for _, k in nye[5:]} if tag else set()
+        # alt, der stadig ses i indbakken, huskes (så en lang indbakke aldrig meldes igen); ældre id'er højst 200
+        self.t["fi_set"] = [i for i in self.t["fi_set"] if i not in fundet][-200:] + [i for i in fundet if i not in senere]
+        self.t["fi_foerste"] = False
+        await self._gem()  # set før behandling: en fejl må ikke give gentagne beskeder
+        ignorer = tolk.navne(self.o.get(CONF_IGNORER))
+        for sti, k in tag:
+            if self.stoppet:
+                break
+            try:
+                if tolk.egen(k["afsender"], ignorer) or not (b := await self.intra.besked(sti, k)) or tolk.egen(b["afsender"], ignorer):
+                    continue
+                await self.behandl(b["afsender"], b["emne"], b["tekst"], kilde="ForældreIntra")
+            except Exception:  # noqa: BLE001 – id'et er gemt: beskeden må ikke forsvinde lydløst
+                _LOGGER.exception("PHome Aula: en ForældreIntra-besked kunne ikke behandles")
+                await self._send("ForældreIntra · ny besked", "Der er en ny besked i ForældreIntra, som PHome Aula ikke kunne læse. Åbn ForældreIntra.")
+        return ud
+
     # ---------- dagens resumé ----------
-    def status(self) -> list[dict]:
-        ud = []
+    def status(self, med_intra: bool = False) -> list[dict]:
+        """Aula-børnenes fremmøde. med_intra: også ForældreIntra-børn (status n/a – panelet bruger dem til farver og emoji)."""
         ikoner = self.o.get(CONF_IKONER) or {}
+        ud = [{"fornavn": b["fornavn"], "institution": b["institution"], "gruppe": "", "status": "n/a", "ind": None, "ud": None, "exit_with": None,
+               "ikon": ikoner.get(str(b["id"]), "")} for b in self.intra_boern] if med_intra else []
         for b in self.boern:
             s = self.hass.states.get(self.barn_sensor(b["id"]) or "")
             a = s.attributes if s else {}
@@ -431,7 +511,7 @@ class Aula:
     async def opdater(self) -> None:
         """Panelets aftaler (21 dage) og samtaler (60 dage)."""
         kal = self.o.get(CONF_KALENDER)
-        fornavne = [b["fornavn"] for b in self.boern]
+        fornavne = [b["fornavn"] for b in self.alle_boern]
         aula = self.aula_kalendere(("skoleskema", "ugeplan", "samtaler"))
         if kal:
             evs = (await self._events([kal], 21)).get(kal, [])
@@ -603,6 +683,8 @@ class Aula:
         m, sik = nu.minute, self._sikkert
         if m % 20 == 0 and OPSLAG_FRA <= nu.hour < OPSLAG_TIL and self.har("opslag"):
             await sik("hent_opslag", self.hent_opslag)
+        if m % 20 == 10 and OPSLAG_FRA <= nu.hour < OPSLAG_TIL and self.intra and self.har("beskeder"):  # ForældreIntra: hvert 20. min, forskudt
+            await sik("hent_intra", self.hent_intra)
         if (nu.hour, m) == (FRIDAG_KL, 0) and self.har("helligdage"):
             await sik("fridag_beskeder", lambda: self.fridag_beskeder(nu.date()))
         if m == 5 and nu.hour in (6, 9, 12, 15, 18) and (self.har("fremmoede") or self.har("ferie") or self.har("helligdage")):
