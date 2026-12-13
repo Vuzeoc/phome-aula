@@ -137,7 +137,7 @@ Funktioner, institutionen ikke bruger, viser bare intet.
 
 5. Rul ned, og vælg **telefoner**, **kalender** og **AI**. Felterne nederst:
    - **Dagens resumé fra kl.** – tidligste tidspunkt for resuméet (standard 15.30).
-   - **Spring afsendere over** – fx jeres egne navne, så jeres egne beskeder ikke behandles. Udfyldt på forhånd.
+   - **Spring afsendere over** – fx jeres egne navne, så jeres egne beskeder ikke behandles. Udfyldt på forhånd fra Aula (ForældreIntra springer selv jeres sendte beskeder over).
    - **Må hente** – navne på dem, der må hente (fx "morfar"). En del af navnet er nok.
    - **Personer, der henter** – de personer i Home Assistant, afhentningsvagten holder øje med. Tom = alle.
    - **Farvetema** – farverne i sidepanelet (Taskehuset, Solnedgang eller Hav).

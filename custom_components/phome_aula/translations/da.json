@@ -76,7 +76,8 @@
       "intra_adresse": "Skriv skolens ForældreIntra-adresse, fx minskole eller minskole.m.skoleintra.dk.",
       "intra_login": "ForældreIntra afviste brugernavnet eller adgangskoden.",
       "intra_kontakt": "ForældreIntra beder jer bekræfte jeres kontaktoplysninger. Log ind på skolens ForældreIntra i en browser, bekræft dem, og prøv igen.",
-      "intra_forbindelse": "ForældreIntra svarede ikke, eller login-siden blev ikke genkendt. Prøv igen senere; bliver det ved, så meld det (diagnostikken viser, hvad der blev set – uden navne)."
+      "intra_forbindelse": "ForældreIntra svarede ikke, eller login-siden blev ikke genkendt. Prøv igen senere; bliver det ved, så meld det (diagnostikken viser, hvad der blev set – uden navne).",
+      "intra_kode_kraeves": "Skriv adgangskoden, når du ændrer skole eller brugernavn."
     }
   },
   "options": {
@@ -152,7 +153,11 @@
       "intra_adresse": "Skriv skolens ForældreIntra-adresse, fx minskole eller minskole.m.skoleintra.dk.",
       "intra_login": "ForældreIntra afviste brugernavnet eller adgangskoden.",
       "intra_kontakt": "ForældreIntra beder jer bekræfte jeres kontaktoplysninger. Log ind på skolens ForældreIntra i en browser, bekræft dem, og prøv igen.",
-      "intra_forbindelse": "ForældreIntra svarede ikke, eller login-siden blev ikke genkendt. Prøv igen senere; bliver det ved, så meld det (diagnostikken viser, hvad der blev set – uden navne)."
+      "intra_forbindelse": "ForældreIntra svarede ikke, eller login-siden blev ikke genkendt. Prøv igen senere; bliver det ved, så meld det (diagnostikken viser, hvad der blev set – uden navne).",
+      "intra_kode_kraeves": "Skriv adgangskoden, når du ændrer skole eller brugernavn."
+    },
+    "abort": {
+      "aula_mangler": "Aula-integrationen er ikke installeret eller ikke startet. Installér og sæt Aula op først, eller vælg kun ForældreIntra."
     }
   },
   "entity": {
@@ -277,6 +282,10 @@
     "intra_kontakt": {
       "title": "ForældreIntra vil have kontaktoplysninger bekræftet",
       "description": "PHome Aula er holdt op med at hente ForældreIntra-beskeder. Log ind på skolens ForældreIntra i en browser, bekræft jeres kontaktoplysninger, og åbn og gem derefter PHome Aulas indstillinger."
+    },
+    "intra_forbindelse": {
+      "title": "ForældreIntra svarer ikke",
+      "description": "PHome Aula har ikke kunnet hente ForældreIntra-beskeder i flere timer. Den bliver ved med at prøve, og beskeden forsvinder, når det virker igen. Fortsætter det, så hent diagnostikken og meld det."
     }
   }
 }

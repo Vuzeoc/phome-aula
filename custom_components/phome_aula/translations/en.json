@@ -76,7 +76,8 @@
       "intra_adresse": "Write the school's ForældreIntra address, e.g. myschool or myschool.m.skoleintra.dk.",
       "intra_login": "ForældreIntra rejected the username or password.",
       "intra_kontakt": "ForældreIntra asks you to confirm your contact details. Log in on the school's ForældreIntra in a browser, confirm them, and try again.",
-      "intra_forbindelse": "ForældreIntra could not be reached or the login page was not recognised. Try again later; if it keeps failing, report it (the diagnostics show what was seen, without names)."
+      "intra_forbindelse": "ForældreIntra could not be reached or the login page was not recognised. Try again later; if it keeps failing, report it (the diagnostics show what was seen, without names).",
+      "intra_kode_kraeves": "Write the password when you change the school or username."
     }
   },
   "options": {
@@ -152,7 +153,11 @@
       "intra_adresse": "Write the school's ForældreIntra address, e.g. myschool or myschool.m.skoleintra.dk.",
       "intra_login": "ForældreIntra rejected the username or password.",
       "intra_kontakt": "ForældreIntra asks you to confirm your contact details. Log in on the school's ForældreIntra in a browser, confirm them, and try again.",
-      "intra_forbindelse": "ForældreIntra could not be reached or the login page was not recognised. Try again later; if it keeps failing, report it (the diagnostics show what was seen, without names)."
+      "intra_forbindelse": "ForældreIntra could not be reached or the login page was not recognised. Try again later; if it keeps failing, report it (the diagnostics show what was seen, without names).",
+      "intra_kode_kraeves": "Write the password when you change the school or username."
+    },
+    "abort": {
+      "aula_mangler": "The Aula integration is not installed or not started. Install and set up Aula first, or choose only ForældreIntra."
     }
   },
   "entity": {
@@ -277,6 +282,10 @@
     "intra_kontakt": {
       "title": "ForældreIntra wants contact details confirmed",
       "description": "PHome Aula has stopped fetching ForældreIntra messages. Log in on the school's ForældreIntra in a browser, confirm your contact details, and then open and save PHome Aula's settings."
+    },
+    "intra_forbindelse": {
+      "title": "ForældreIntra does not answer",
+      "description": "PHome Aula has not been able to fetch ForældreIntra messages for several hours. It keeps trying and this notice disappears when it works again. If it continues, download the diagnostics and report it."
     }
   }
 }

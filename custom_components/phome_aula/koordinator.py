@@ -26,6 +26,8 @@ from .const import (
     FERIE_TIMER, FRIDAG_KL, RESUME_SLUT, STANDARD_FUNKTIONER, STANDARD_RESUME_TID, UGE_OVERBLIK, VED_MINUTTER,
 )
 
+INTRA_ISSUES = ("intra_login", "intra_forbindelse")
+INTRA_STOP = ("intra_login", "intra_kontakt")
 PLADS_FEJL = "AI'en ændrede pladsholderne for navne"  # så får også et opslag en kort besked i stedet for at forsvinde
 _LOGGER = logging.getLogger(__name__)
 AI_TID = 120
@@ -61,8 +63,8 @@ class Aula:
         self._kam: tuple = (None, [])  # (dato, klassekammeraters navne fra fødselsdagskalenderen)
         self._intra_laas = asyncio.Lock()
         self.intra: intra.Klient | None = None
-        self._login_forsoeg = 0
-        self.intra_fejl = ""  # kode fra intra.IntraFejl; login/kontakt-fejl stopper hentningen til opsætningen gemmes igen
+        self._fejl_i_traek = 0
+        self.intra_fejl = ""  # kode fra intra.IntraFejl; login/kontakt-fejl stopper hentningen (gemt – også efter genstart) til login virker igen
 
     # ---------- opsætning ----------
     @property
@@ -119,6 +121,14 @@ class Aula:
         if self.intra_boern and (fi := self.o.get(CONF_INTRA)):  # egen cookie-krukke: ForældreIntra-login blandes ikke med andet
             # oprettet under opsætningen af integrationen: HA lukker sessionen selv, når den genindlæses eller fjernes
             self.intra = intra.Klient(async_create_clientsession(self.hass, cookie_jar=aiohttp.CookieJar()), fi["skole"], fi["brugernavn"], fi["adgangskode"])
+            if (self.t.get("fi_stop") or {}).get("fp") == intra.fingeraftryk(fi):  # stoppet for dette login: prøv ikke igen efter genstart
+                self.intra_fejl = self.t["fi_stop"]["kode"]
+            else:
+                self.t.pop("fi_stop", None)
+        else:  # ForældreIntra fravalgt: gamle reparationer væk
+            self.t.pop("fi_stop", None)
+            for i in INTRA_ISSUES:
+                ir.async_delete_issue(self.hass, DOMAIN, i)
         lyt(async_track_time_change(self.hass, self._tik, second=tolk.jitter(self.entry.entry_id)))
         self._lyt_boern()
         if self.har("afhentning") and self.o.get(CONF_STEDER) and self.personer():
@@ -391,62 +401,92 @@ class Aula:
             return await self._hent_intra(proev)
 
     async def _hent_intra(self, proev: bool) -> dict:
-        """Nye beskeder i ForældreIntra → samme behandling som Aula-beskeder. Højst 5 pr. kørsel; resten næste gang.
-        Hvert barn har sit eget udgangspunkt: et nyt barn, ny skole eller nyt login starter med "det, der står, er gammelt"."""
+        """Nye beskeder i ForældreIntra → samme behandling som Aula-beskeder. Højst 5 samtaler pr. kørsel (ældste først); resten næste gang.
+        Hvert barn har sit eget højvandsmærke (højeste sete besked-id): nyt barn, ny skole eller nyt login starter med "det, der står, er gammelt",
+        og en ældre samtale, der rykker op i indbakken (fx efter arkivering), meldes ikke igen."""
         if not self.intra:
             return {"fejl": "ForældreIntra er ikke sat op"}
-        if self.intra_fejl in (intra.LoginFejl.kode, intra.KontaktFejl.kode):  # prøv ikke igen: en afvist adgangskode kan spærre kontoen
+        if self.intra_fejl in INTRA_STOP:  # prøv ikke igen: en afvist adgangskode kan spærre kontoen
             return {"fejl": self.intra_fejl}
-        gemt: dict[str, list[str]] = self.t.setdefault("fi", {})
-        indbakke: dict[str, list[str]] = {}  # barnets nøgle → de besked-id'er, der ses nu
-        nye: dict[str, tuple[str, dict]] = {}
+        gemt: dict = self.t.setdefault("fi", {})
+        lister: dict[str, tuple[str, list[dict]]] = {}
         try:
             for b in self.intra_boern:
-                noegle = f"{self.intra.skole}:{self.intra.bruger}:{b['id']}"
-                liste = await self.intra.samtaler(b["sti"])
-                indbakke[noegle] = [k["id"] for k in liste]
-                if noegle in gemt:  # ellers: barnets første kørsel – intet er nyt
-                    nye.update({k["id"]: (b["sti"], k) for k in liste if k["id"] not in gemt[noegle] and k["id"] not in nye})
+                lister[f"{self.intra.skole}:{self.intra.bruger}:{b['id']}"] = (b["sti"], await self.intra.samtaler(b["sti"]))
         except intra.IntraFejl as e:
-            self._login_forsoeg = self._login_forsoeg + 1 if e.efter_kode else 0
-            if self._login_forsoeg >= 3:  # adgangskoden sendt 3 gange uden et genkendeligt svar: stop som ved afvisning
-                e = intra.LoginFejl("tre mislykkede login i træk")
-            self.intra_fejl, self.intra.diag["fejl"] = e.kode, f"{e.kode}: {e}"
-            if isinstance(e, (intra.LoginFejl, intra.KontaktFejl)):
-                ir.async_create_issue(self.hass, DOMAIN, "intra_login", is_fixable=False, severity=ir.IssueSeverity.ERROR,
-                                      translation_key=e.kode)
-                await self._send("ForældreIntra", "PHome Aula kan ikke logge ind i ForældreIntra. Se Indstillinger → Reparationer.")
-            else:
-                _LOGGER.warning("PHome Aula: ForældreIntra svarede ikke (%s)", e.kode)
-            self.meld()
-            return {"fejl": e.kode}
-        self.intra_fejl, self._login_forsoeg = "", 0
-        ir.async_delete_issue(self.hass, DOMAIN, "intra_login")  # også efter genindlæsning (ny adgangskode i Indstillinger)
-        ud = {"samtaler": len({i for l in indbakke.values() for i in l}), "foerste_koersel": any(n not in gemt for n in indbakke),
-              "nye": [k["emne"] for _, k in nye.values()]}
+            return await self._intra_fejlede(e)
+        await self._intra_virker()
+        nye: dict[int, tuple[str, dict, int]] = {}  # seneste besked-id → (barnets sti, samtalen, mærket beskeder skal være over)
+        for n, (sti, liste) in lister.items():
+            if not isinstance(maerke := gemt.get(n), int):  # barnets første kørsel: intet er nyt
+                continue
+            for k in liste:
+                if k["id"] > maerke:
+                    nye[k["id"]] = (sti, k, min(maerke, nye[k["id"]][2]) if k["id"] in nye else maerke)
+        orden = sorted(nye)
+        tag, graense = orden[:5], (orden[4] if len(orden) > 5 else None)  # flere end 5: resten tages næste gang – ikke tabt
+        ud = {"samtaler": len({k["id"] for _, l in lister.values() for k in l}), "foerste_koersel": any(not isinstance(gemt.get(n), int) for n in lister),
+              "nye": [nye[i][1]["emne"] for i in orden]}
         if proev:
             return ud
-        tag = list(nye.values())[:5]
-        senere = {k["id"] for _, k in list(nye.values())[5:]}  # flere end 5: resten tages næste gang – ikke tabt
-        # alt, der stadig ses i indbakken, huskes (så en lang indbakke aldrig meldes igen); ældre id'er højst 200 pr. barn
-        self.t["fi"] = {n: [i for i in gemt.get(n, []) if i not in ids][-200:] + [i for i in ids if i not in senere] for n, ids in indbakke.items()}
-        await self._gem()  # set før behandling: en fejl må ikke give gentagne beskeder
+        self.t["fi"] = {n: max([gemt[n] if isinstance(gemt.get(n), int) else 0] + [k["id"] for k in l if graense is None or k["id"] <= graense])
+                        for n, (_, l) in lister.items()}
+        await self._gem()  # gemt før behandling: en fejl må ikke give gentagne beskeder
         ignorer = tolk.navne(self.o.get(CONF_IGNORER))
-        for sti, k in tag:
+        for i in tag:
+            sti, k, maerke = nye[i]
             if self.stoppet:
                 break
             try:
-                if tolk.egen(k["afsender"], ignorer):
+                beskeder = await self.intra.beskeder(sti, k, maerke)
+            except intra.IntraFejl as e:
+                if e.kode in INTRA_STOP:
+                    await self._intra_fejlede(e)
+                    break
+                beskeder = None
+            if beskeder is None:  # ukendt format eller fejl: kort besked i stedet for ingenting
+                await self._send(f"ForældreIntra · {k['afsender'] or 'ny besked'}", f"{k['emne'] or 'Ny besked'} – åbn ForældreIntra for at læse den.")
+                continue
+            for b in beskeder:
+                if tolk.egen(b["afsender"], ignorer):
                     continue
-                if not (b := await self.intra.besked(sti, k)):  # ukendt beskedformat: kort besked i stedet for ingenting
-                    await self._send(f"ForældreIntra · {k['afsender'] or 'ny besked'}", f"{k['emne'] or 'Ny besked'} – åbn ForældreIntra for at læse den.")
-                    continue
-                if not tolk.egen(b["afsender"], ignorer):
+                try:
                     await self.behandl(b["afsender"], b["emne"], b["tekst"], kilde="ForældreIntra")
-            except Exception:  # noqa: BLE001 – id'et er gemt: beskeden må ikke forsvinde lydløst
-                _LOGGER.exception("PHome Aula: en ForældreIntra-besked kunne ikke behandles")
-                await self._send("ForældreIntra · ny besked", "Der er en ny besked i ForældreIntra, som PHome Aula ikke kunne læse. Åbn ForældreIntra.")
+                except Exception as e:  # noqa: BLE001 – id'et er gemt: beskeden må ikke forsvinde lydløst (og indholdet logges ikke)
+                    _LOGGER.warning("PHome Aula: en ForældreIntra-besked kunne ikke behandles (%s)", type(e).__name__)
+                    _LOGGER.debug("PHome Aula: ForældreIntra-besked – detaljer", exc_info=True)
+                    await self._send("ForældreIntra · ny besked", "Der er en ny besked i ForældreIntra, som PHome Aula ikke kunne læse. Åbn ForældreIntra.")
         return ud
+
+    async def _intra_fejlede(self, e: intra.IntraFejl) -> dict:
+        self.intra_fejl, self.intra.diag["fejl"] = e.kode, f"{e.kode}: {e}"
+        if e.kode in INTRA_STOP:  # gemt stop (gælder kun dette login) + reparation + én besked
+            self.t["fi_stop"] = {"fp": intra.fingeraftryk(self.o.get(CONF_INTRA) or {}), "kode": e.kode}
+            await self._gem()
+            ir.async_create_issue(self.hass, DOMAIN, "intra_login", is_fixable=False, severity=ir.IssueSeverity.ERROR, translation_key=e.kode)
+            await self._send("ForældreIntra", "PHome Aula kan ikke logge ind i ForældreIntra. Se Indstillinger → Reparationer.")
+        else:
+            self._fejl_i_traek += 1
+            _LOGGER.warning("PHome Aula: ForældreIntra svarede ikke (%s)", e.kode)
+            if self._fejl_i_traek >= 18:  # ca. 6 timer uden svar: synligt under Reparationer (forsvinder, når det virker igen)
+                ir.async_create_issue(self.hass, DOMAIN, "intra_forbindelse", is_fixable=False, severity=ir.IssueSeverity.WARNING,
+                                      translation_key="intra_forbindelse")
+        self.meld()
+        return {"fejl": e.kode}
+
+    async def _intra_virker(self) -> None:
+        self.intra_fejl, self._fejl_i_traek = "", 0
+        for i in INTRA_ISSUES:
+            ir.async_delete_issue(self.hass, DOMAIN, i)
+        if self.t.pop("fi_stop", None):
+            await self._gem()
+
+    async def intra_ok(self) -> None:
+        """Indstillingerne har netop logget ind: ophæv et stop (fx efter bekræftede kontaktoplysninger), også uden genindlæsning."""
+        if self.intra:
+            self.intra.kode_sendt = 0
+            self.intra.logget_ind = False
+        await self._intra_virker()
 
     # ---------- dagens resumé ----------
     def status(self, med_intra: bool = False) -> list[dict]:

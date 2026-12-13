@@ -53,7 +53,9 @@ async def _intra_find(hass: HomeAssistant, svar: dict) -> tuple[dict, list[dict]
     login = {"skole": skole, "brugernavn": str(svar.get("brugernavn") or "").strip(), "adgangskode": str(svar.get("adgangskode") or "")}
     session = async_create_clientsession(hass, auto_cleanup=False, cookie_jar=aiohttp.CookieJar())
     try:
-        boern = await intra.Klient(session, skole, login["brugernavn"], login["adgangskode"]).login()
+        k = intra.Klient(session, skole, login["brugernavn"], login["adgangskode"])
+        boern = await k.login()
+        await k.samtaler(boern[0]["sti"])  # også indbakken skal kunne læses – ellers opdages en ukendt side først i loggen
     except intra.IntraFejl as e:
         return e.kode
     finally:
@@ -65,7 +67,7 @@ def _schema(hass: HomeAssistant, boern: list[dict], d: dict) -> vol.Schema:
     notify = sorted(f"notify.{s}" for s in hass.services.async_services_for_domain("notify") if s.startswith("mobile_app_"))
     valgfri = lambda k: vol.Optional(k, description={"suggested_value": d.get(k)})  # noqa: E731 – tomt felt må kunne ryddes
     return vol.Schema({
-        vol.Required(CONF_BOERN, default=[str(b["id"]) for b in d.get(CONF_BOERN, boern)]): sel.SelectSelector(sel.SelectSelectorConfig(
+        vol.Required(CONF_BOERN, default=[str(b["id"]) for b in d.get(CONF_BOERN, boern) if any(str(x["id"]) == str(b["id"]) for x in boern)]): sel.SelectSelector(sel.SelectSelectorConfig(
             options=[sel.SelectOptionDict(value=str(b["id"]), label=f"{b['navn']} – {b['institution']}" + (" (ForældreIntra)" if b.get("kilde") == "intra" else ""))
                      for b in boern], multiple=True)),
         vol.Required(CONF_FUNKTIONER, default=list(d.get(CONF_FUNKTIONER, STANDARD_FUNKTIONER))): sel.SelectSelector(sel.SelectSelectorConfig(
@@ -92,6 +94,12 @@ def _gem(hass: HomeAssistant, svar: dict, boern: list[dict]) -> tuple[dict, dict
     if str(svar.get(CONF_AI) or "").startswith("conversation.") and styrer(hass, svar[CONF_AI]):
         fejl[CONF_AI] = "styrer"
     return svar | {CONF_BOERN: valgt}, fejl
+
+
+def _kilder(kilder: list[str], valgt: list[dict]) -> list[str]:
+    """Et system uden valgte børn slås fra (ellers fx Aula-kald uden børn)."""
+    brugt = {b.get("kilde", "aula") for b in valgt}
+    return [k for k in kilder if k in brugt] or kilder
 
 
 class _Steder:
@@ -181,7 +189,8 @@ class PHomeAulaConfigFlow(_Steder, ConfigFlow, domain=DOMAIN):
         fejl = {}
         if user_input is not None:
             self._valg, fejl = _gem(self.hass, user_input, self._boern)
-            self._valg |= {CONF_KILDER: self._kilder} | ({CONF_INTRA: self._intra} if self._intra else {})
+            kilder = _kilder(self._kilder, self._valg[CONF_BOERN])
+            self._valg |= {CONF_KILDER: kilder} | ({CONF_INTRA: self._intra} if "intra" in kilder else {})
             if not fejl:
                 return await self.async_step_steder()
         start = {CONF_IGNORER: ", ".join(self._navne)} | (user_input or {})
@@ -218,13 +227,24 @@ class Indstillinger(_Steder, OptionsFlow):
 
     async def async_step_intra(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         gemt = self.config_entry.options.get(CONF_INTRA) or {}
+        a = getattr(self.config_entry, "runtime_data", None)
         fejl = {}
         if user_input is not None:
-            r = await _intra_find(self.hass, user_input | {"adgangskode": user_input.get("adgangskode") or gemt.get("adgangskode", "")})
-            if not isinstance(r, str):
-                self._intra, self._intra_boern = r
+            samme = intra.vaert(user_input.get("skole")) == gemt.get("skole") and str(user_input.get("brugernavn") or "").strip() == gemt.get("brugernavn")
+            kendte = [b for b in self.config_entry.options[CONF_BOERN] if b.get("kilde") == "intra"]
+            if not user_input.get("adgangskode") and gemt and not samme:
+                fejl = {"base": "intra_kode_kraeves"}  # den gemte adgangskode sendes aldrig til en anden skole eller bruger
+            elif not user_input.get("adgangskode") and samme and kendte and not getattr(a, "intra_fejl", ""):
+                self._intra, self._intra_boern = gemt, kendte  # intet ændret og intet stop: ingen nyt login (skolen kan være nede)
                 return await self.async_step_valg()
-            fejl = {"base": r}
+            else:
+                r = await _intra_find(self.hass, user_input | {"adgangskode": user_input.get("adgangskode") or gemt.get("adgangskode", "")})
+                if not isinstance(r, str):
+                    self._intra, self._intra_boern = r
+                    if hasattr(a, "intra_ok"):
+                        await a.intra_ok()  # login virker igen: stop og reparation ophæves med det samme
+                    return await self.async_step_valg()
+                fejl = {"base": r}
         return self.async_show_form(step_id="intra", data_schema=_intra_schema(user_input or gemt, not gemt), errors=fejl)
 
     async def async_step_valg(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -232,13 +252,15 @@ class Indstillinger(_Steder, OptionsFlow):
         boern = list(self._intra_boern)
         if "aula" in self._kilder:
             r = await _find(self.hass)
+            if r == "aula_mangler" and "aula" not in self.config_entry.options.get(CONF_KILDER, ["aula"]):
+                return self.async_abort(reason="aula_mangler")  # Aula tilføjes, men integrationen findes ikke: ellers står alt stille
             boern = (r[0] if not isinstance(r, str) else [b for b in gamle if b.get("kilde") != "intra"]) + boern  # Aula nede: de kendte børn
-            if not isinstance(r, str):
-                self._voksne = r[1]  # forældrenes profiler (opslag) – også når Aula tilføjes til en ForældreIntra-opsætning
+            self._voksne = r[1] if not isinstance(r, str) else list(self.config_entry.options.get(CONF_VOKSNE) or [])  # opslag bruger dem
         fejl = {}
         if user_input is not None:
             self._valg, fejl = _gem(self.hass, user_input, boern)
-            self._valg |= {CONF_KILDER: self._kilder} | ({CONF_INTRA: self._intra} if self._intra else {}) | (
+            kilder = _kilder(self._kilder, self._valg[CONF_BOERN])
+            self._valg |= {CONF_KILDER: kilder} | ({CONF_INTRA: self._intra} if "intra" in kilder else {}) | (
                 {CONF_VOKSNE: self._voksne} if self._voksne else {})
             if not fejl:
                 return await self.async_step_ikoner()
