@@ -143,6 +143,44 @@
       "steder": {
         "title": "Where is the institution?",
         "description": "We looked up {institutioner} on OpenStreetMap. Check the pin on the map and move it if needed. The circle is how close counts as 'at the institution'. Only the institution's name and municipality were sent to OpenStreetMap.{advarsel}"
+      },
+      "samvaer": {
+        "title": "Shared custody (optional)",
+        "description": "If a child only lives with you part of the time, PHome Aula can stick to your days. Select no children to skip – then everything is as before. Check-in/out is always shown. The choices apply to these children; other children are always included.",
+        "data": {
+          "deleboern": "Children in shared custody",
+          "beskeder": "Messages and posts",
+          "resume": "Daily summary and week overview",
+          "afhentning": "Pick-up guard",
+          "paamindelser": "Reminders about days off and holidays",
+          "panel": "Events and school in the panel",
+          "haster": "Urgent messages always come through"
+        },
+        "data_description": {
+          "haster": "E.g. illness or early pick-up: also sent on the other days.",
+          "panel": "Events and school data for the child are only shown on your days."
+        }
+      },
+      "samvaer_barn": {
+        "title": "Custody: {barn}",
+        "description": "How does PHome Aula know when {barn} is with you? Only fill in the fields for the chosen way.",
+        "data": {
+          "kilde": "Way",
+          "kalender": "Calendar",
+          "ord": "Word in the event",
+          "start": "First day with me",
+          "hos": "Days with me",
+          "vaek": "Days away",
+          "entitet": "Switch or schedule"
+        },
+        "data_description": {
+          "kalender": "The days the calendar has an event (all-day or spanning days), the child is with you.",
+          "ord": "Only events with this word in the title count (e.g. the child's name). Empty: all events in the calendar.",
+          "start": "A day the child comes to you in the rotation.",
+          "hos": "E.g. 7 for 7/7.",
+          "vaek": "E.g. 7 for 7/7.",
+          "entitet": "On = the child is with you today (e.g. a helper, a schedule or a sensor)."
+        }
       }
     },
     "error": {
@@ -154,7 +192,10 @@
       "intra_login": "ForældreIntra rejected the username or password.",
       "intra_kontakt": "ForældreIntra asks you to confirm your contact details. Log in on the school's ForældreIntra in a browser, confirm them, and try again.",
       "intra_forbindelse": "ForældreIntra could not be reached or the login page was not recognised. Try again later; if it keeps failing, report it (the diagnostics show what was seen, without names).",
-      "intra_kode_kraeves": "Write the password when you change the school or username."
+      "intra_kode_kraeves": "Write the password when you change the school or username.",
+      "samvaer_kalender": "Choose the calendar.",
+      "samvaer_rytme": "Choose the first day and the number of days with you.",
+      "samvaer_entitet": "Choose the switch or schedule."
     },
     "abort": {
       "aula_mangler": "The Aula integration is not installed or not started. Install and set up Aula first, or choose only ForældreIntra."
@@ -193,6 +234,20 @@
       "options": {
         "aula": "Aula",
         "intra": "ForældreIntra (experimental: messages only)"
+      }
+    },
+    "samvaer_valg": {
+      "options": {
+        "altid": "Always",
+        "mine": "Only my days",
+        "mine_foer": "My days + the day before"
+      }
+    },
+    "samvaer_kilde": {
+      "options": {
+        "kalender": "Calendar (e.g. the custody calendar)",
+        "rytme": "Fixed rotation (e.g. 7/7 or 9/5)",
+        "entitet": "Switch or schedule in Home Assistant"
       }
     }
   },

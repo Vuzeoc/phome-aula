@@ -3,6 +3,7 @@ phome_aula/data – de ligger ikke i sensorens attributter, hvor alle med adgang
 from __future__ import annotations
 
 import copy
+from datetime import date
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
@@ -50,18 +51,30 @@ def panel_data(a) -> dict:
     m = a.hass.states.get(a.besked_sensor)
     besked = ({"emne": tolk.ren(m.attributes.get("subject")), "afsender": tolk.ren(m.attributes.get("sender")),
                "tekst": tolk.ren(m.attributes.get("text"))[:600]} if m and m.state == "on" else None)
+    # delebørn: aftaler og skoledata kun på dagene hos mig (komme/gå vises altid)
+    fornavn = {b["fornavn"]: b for b in a.alle_boern}
+    aftaler = [x for x in a.v["aftaler"] if not (b := fornavn.get(x.get("barn")))
+               or a.tillad("panel", [b], _dato(x.get("dato")))]
+    skole = {n: d for n, d in a.skole().items() if n not in fornavn or a.tillad("panel", [fornavn[n]])}
     return copy.deepcopy({
         "boern": a.status(med_intra=True),
         "besked": besked, "seneste": a.t["seneste"], "resume": a.t["resume"],
-        "aftaler": a.v["aftaler"], "samtaler": a.v["samtaler"], "opslag": a.v["opslag"] if a.har("opslag") else [],
+        "aftaler": aftaler, "samtaler": a.v["samtaler"], "opslag": a.v["opslag"] if a.har("opslag") else [],
         "opdateret": a.v.get("opdateret"),
         "tider": {b["fornavn"]: a.v["tider"].get(b["id"], []) for b in a.boern} if a.har("fremmoede") else {},
         "ferie": [f | {"barn": next((b["fornavn"] for b in a.boern if b["id"] == f["barn"]), "")} for f in a.v["ferie"]] if a.har("ferie") else [],
         "lukket": a.v["lukket"] if a.har("ferie") else [],
         "fridage": tolk.fridage(dt_util.now().date(), 21, a.v.get("lukket", [])) if a.har("helligdage") else [],
-        "skole": a.skole(), "uge": a.t["uge"] if a.har("skole") else {},
+        "skole": skole, "uge": a.t["uge"] if a.har("skole") else {},
         "indstillinger": {"skygge": a.skygge, "ai": bool(o.get(CONF_AI)), "kalender": o.get(CONF_KALENDER),
                           "funktioner": [f for f in FUNKTIONER if a.har(f)], "resume": a.har("resume") and bool(o.get(CONF_AI)),
                           "resume_tid": str(o.get(CONF_RESUME_TID) or STANDARD_RESUME_TID)[:5], "ai_fejl": a.ai_fejl,
                           "tema": o.get(CONF_TEMA) if o.get(CONF_TEMA) in TEMAER else TEMAER[0]},
     })
+
+
+def _dato(v: object):
+    try:
+        return date.fromisoformat(str(v)[:10])
+    except ValueError:
+        return None

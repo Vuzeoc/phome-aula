@@ -190,6 +190,10 @@ Alt kan ændres bagefter: gå til **Indstillinger → Enheder & tjenester → PH
 Her kan du vælge børn og funktioner om, skifte telefoner, kalender eller AI, flytte institutionen og slå **Skyggetilstand** fra
 nederst.
 
+**Delebørn:** bor et barn kun hos jer en del af tiden, så vælg barnet i trinnet *Delebørn*. Vælg derefter, hvordan PHome Aula ved,
+hvornår barnet er hos jer (samværskalender, fast rytme som 7/7 eller en kontakt i Home Assistant), og hvad der kun skal ske på jeres dage.
+Se [Delebørn i README](../README.md#delebørn-valgfrit).
+
 ![Indstillinger](billeder/guide/08-indstillinger.png)
 
 **Tjenester til automationer** (under **Udviklerværktøjer → Handlinger**):

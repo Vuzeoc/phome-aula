@@ -29,6 +29,11 @@ CONF_KILDER = "kilder"  # skolens system: "aula" og/eller "intra" (ForældreIntr
 KILDER = ("aula", "intra")
 CONF_INTRA = "intra"  # {skole: <skole>.m.skoleintra.dk, brugernavn, adgangskode}
 AULA_FUNKTIONER = ("opslag", "resume", "fremmoede", "afhentning", "ferie", "skole", "helligdage", "synk")  # kræver Aula
+# Delebørn (valgfrit, standard fra): {"boern": {barn-id: {kilde, kalender, ord, start, hos, vaek, entitet}}, "funktioner": {funktion: valg}, "haster": bool}
+CONF_SAMVAER = "samvaer"
+SAMVAER_FUNKTIONER = ("beskeder", "resume", "afhentning", "paamindelser", "panel")
+SAMVAER_VALG = ("altid", "mine", "mine_foer")  # altid · kun mine dage · mine dage + dagen før
+SAMVAER_KILDER = ("kalender", "rytme", "entitet")
 CONF_SKYGGE = "skygge"  # True: læser og viser alt, men sender ingen beskeder og skriver intet i kalenderen
 
 STANDARD_RESUME_TID = "15:30:00"

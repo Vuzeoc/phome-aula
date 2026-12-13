@@ -560,11 +560,69 @@ async def main():
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"Ida Test Jensen": "Hjort"})
     assert r["step_id"] == "ikoner" and r["errors"] == {"Ida Test Jensen": "ikke_emoji"}, r  # tekst løber ud af cirklen
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"Ida Test Jensen": " 🦌 "})
+    assert r["step_id"] == "samvaer" and r["data_schema"]({})["deleboern"] == [], r  # delebørn: standard ingen
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {})
     if r["type"] == "form":  # afhentningsvagten er slået til: stedet bekræftes
         r = await hass.config_entries.options.async_configure(r["flow_id"], {k: v for k, v in entry.options["steder"].items()})
     assert r["type"] == "create_entry" and entry.options["ikoner"] == {"11": "🦌"}, r
     await vent(hass)
-    assert entry.runtime_data.status()[0]["ikon"] == "🦌"
+    assert entry.runtime_data.status()[0]["ikon"] == "🦌" and "samvaer" not in entry.options or not entry.options["samvaer"]
+
+    # --- delebørn: Ida hos mig i en 7/7-rytme, der starter i morgen ---
+    foer_samvaer = dict(entry.options)
+    i_dag = sys.modules["custom_components.phome_aula.koordinator"].dt_util.now().date()
+    i_morgen = i_dag + timedelta(days=1)
+    r = await hass.config_entries.options.async_init(entry.entry_id)
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {"kilder": ["aula"]})
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {k: v for k, v in entry.options.items() if k in (
+        "boern", "funktioner", "notify", "kalender", "ai_task", "resume_tid", "tema", "skygge")} | {"boern": ["11"], "funktioner": ["beskeder", "resume"], "ai_task": "ai_task.test"})
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {"Ida Test Jensen": "🦌"})
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {"deleboern": ["11"], "beskeder": "mine", "resume": "mine",
+                                                                         "afhentning": "mine", "paamindelser": "mine_foer", "panel": "mine", "haster": True})
+    assert r["step_id"] == "samvaer_barn" and r["description_placeholders"]["barn"] == "Ida Test Jensen", r
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {"kilde": "rytme"})
+    assert r["errors"] == {"base": "samvaer_rytme"}, r  # mangler første dag
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {"kilde": "rytme", "start": i_morgen.isoformat(), "hos": 7, "vaek": 7})
+    if r["type"] == "form":
+        r = await hass.config_entries.options.async_configure(r["flow_id"], {k: v for k, v in entry.options["steder"].items()})
+    assert r["type"] == "create_entry" and entry.options["samvaer"]["boern"]["11"] == {"kilde": "rytme", "start": i_morgen.isoformat(), "hos": 7, "vaek": 7}, r
+    await vent(hass)
+    a = entry.runtime_data
+    assert a.hos_mig(11, i_dag) is False and a.hos_mig(11, i_morgen) is True and a.hos_mig(11, i_dag + timedelta(days=8)) is False
+    assert not a.tillad("beskeder") and a.tillad("paamindelser")  # mine dage + dagen før: i dag er dagen før
+    nulstil()
+    AI["besked"] = {"relevant": "ja", "haster": "nej", "resume": "Tur fredag.", "handling": "", "events_json": "[]"}
+    await ny_besked(hass, "Delebarn", "Pædagog X", "Tur på fredag")
+    assert len(KALD["ai"]) == 1 and not KALD["notify"], KALD["notify"]  # ikke min dag: ingen besked
+    AI["besked"] = AI["besked"] | {"haster": "ja", "resume": "Ida har feber."}
+    await ny_besked(hass, "Syg", "Pædagog X", "Ida har feber")
+    assert len(KALD["notify"]) == 2, KALD["notify"]  # haster: altid (to telefoner)
+    a.t["resume_dato"] = ""
+    assert "hos dig" in (await a.dagens_resume())["status"]
+    a.v["aftaler"] = [{"dato": d.isoformat(), "tid": "Hele dagen", "navn": "x", "medbring": "", "barn": "Ida"} for d in (i_dag, i_morgen)]
+    assert [x["dato"] for x in panel(hass)["aftaler"]] == [i_morgen.isoformat()]  # panelet: kun mine dage
+    # kontakt i HA
+    hass.config_entries.async_update_entry(entry, options=entry.options | {"samvaer": entry.options["samvaer"] | {
+        "boern": {"11": {"kilde": "entitet", "entitet": "input_boolean.ida_hos_mig"}}}})
+    await vent(hass)
+    a = entry.runtime_data
+    hass.states.async_set("input_boolean.ida_hos_mig", "on")
+    assert a.tillad("beskeder") and a.hos_mig(11, i_morgen) is None
+    hass.states.async_set("input_boolean.ida_hos_mig", "off")
+    assert not a.tillad("beskeder")
+    # samværskalender (heldagsaftale i dag og i morgen)
+    KAL["calendar.familie"].append({"summary": "Samvær Ida", "start": i_dag.isoformat(), "end": (i_dag + timedelta(days=2)).isoformat()})
+    hass.config_entries.async_update_entry(entry, options=entry.options | {"samvaer": entry.options["samvaer"] | {
+        "boern": {"11": {"kilde": "kalender", "kalender": "calendar.familie", "ord": "Samvær"}}}})
+    await vent(hass)
+    a = entry.runtime_data
+    assert a.hos_mig(11, i_dag) is None  # kalenderen ikke læst endnu: ukendt = tilladt
+    await a.opdater()
+    assert a.hos_mig(11, i_dag) and a.hos_mig(11, i_morgen) and a.hos_mig(11, i_dag + timedelta(days=2)) is False
+    KAL["calendar.familie"].pop()
+    hass.config_entries.async_update_entry(entry, options=foer_samvaer)
+    await vent(hass)
+    nulstil()
 
     # --- samtaleagent som AI: fri tekst med JSON læses som ai_task-svar ---
     async def falsk_samtale(call):

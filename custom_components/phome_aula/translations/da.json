@@ -143,6 +143,44 @@
       "steder": {
         "title": "Hvor ligger institutionen?",
         "description": "Vi har slået {institutioner} op i OpenStreetMap. Tjek nålen på kortet, og flyt den, hvis den står forkert. Cirklen er, hvor tæt på der tæller som 'ved institutionen'. Kun institutionens navn og kommune blev sendt til OpenStreetMap.{advarsel}"
+      },
+      "samvaer": {
+        "title": "Delebørn (valgfrit)",
+        "description": "Bor et barn kun hos jer en del af tiden, kan PHome Aula holde sig til jeres dage. Vælg ingen børn for at springe over – så er alt som før. Komme/gå vises altid. Valgene gælder delebørnene; andre børn er altid med.",
+        "data": {
+          "deleboern": "Delebørn",
+          "beskeder": "Beskeder og opslag",
+          "resume": "Dagens resumé og ugens overblik",
+          "afhentning": "Afhentningsvagten",
+          "paamindelser": "Påmindelser om fridage og ferie",
+          "panel": "Aftaler og skole i panelet",
+          "haster": "Haster-beskeder kommer altid"
+        },
+        "data_description": {
+          "haster": "Fx syg eller hent tidligere: sendes også på de andre dage.",
+          "panel": "Aftaler og skoledata for barnet vises kun på dine dage."
+        }
+      },
+      "samvaer_barn": {
+        "title": "Samvær: {barn}",
+        "description": "Hvordan ved PHome Aula, hvornår {barn} er hos jer? Udfyld kun felterne til den valgte måde.",
+        "data": {
+          "kilde": "Måde",
+          "kalender": "Kalender",
+          "ord": "Ord i aftalen",
+          "start": "Første dag hos mig",
+          "hos": "Dage hos mig",
+          "vaek": "Dage væk",
+          "entitet": "Kontakt eller skema"
+        },
+        "data_description": {
+          "kalender": "De dage, hvor kalenderen har en aftale (heldags eller over flere dage), er barnet hos jer.",
+          "ord": "Kun aftaler med dette ord i titlen tæller (fx barnets navn). Tomt felt: alle aftaler i kalenderen.",
+          "start": "En dag, hvor barnet kommer til jer i rytmen.",
+          "hos": "Fx 7 ved 7/7.",
+          "vaek": "Fx 7 ved 7/7.",
+          "entitet": "Tændt = barnet er hos jer i dag (fx en hjælper, et skema eller en sensor)."
+        }
       }
     },
     "error": {
@@ -154,7 +192,10 @@
       "intra_login": "ForældreIntra afviste brugernavnet eller adgangskoden.",
       "intra_kontakt": "ForældreIntra beder jer bekræfte jeres kontaktoplysninger. Log ind på skolens ForældreIntra i en browser, bekræft dem, og prøv igen.",
       "intra_forbindelse": "ForældreIntra svarede ikke, eller login-siden blev ikke genkendt. Prøv igen senere; bliver det ved, så meld det (diagnostikken viser, hvad der blev set – uden navne).",
-      "intra_kode_kraeves": "Skriv adgangskoden, når du ændrer skole eller brugernavn."
+      "intra_kode_kraeves": "Skriv adgangskoden, når du ændrer skole eller brugernavn.",
+      "samvaer_kalender": "Vælg kalenderen.",
+      "samvaer_rytme": "Vælg første dag og antal dage hos jer.",
+      "samvaer_entitet": "Vælg kontakten eller skemaet."
     },
     "abort": {
       "aula_mangler": "Aula-integrationen er ikke installeret eller ikke startet. Installér og sæt Aula op først, eller vælg kun ForældreIntra."
@@ -193,6 +234,20 @@
       "options": {
         "aula": "Aula",
         "intra": "ForældreIntra (eksperimentel: kun beskeder)"
+      }
+    },
+    "samvaer_valg": {
+      "options": {
+        "altid": "Altid",
+        "mine": "Kun mine dage",
+        "mine_foer": "Mine dage + dagen før"
+      }
+    },
+    "samvaer_kilde": {
+      "options": {
+        "kalender": "Kalender (fx samværskalenderen)",
+        "rytme": "Fast rytme (fx 7/7 eller 9/5)",
+        "entitet": "Kontakt eller skema i Home Assistant"
       }
     }
   },

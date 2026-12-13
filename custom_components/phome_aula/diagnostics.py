@@ -29,6 +29,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         "foraeldreintra": {"boern": len(a.intra_boern), "fejl": a.intra_fejl, "set": a.intra.diag if a.intra else {},
                            "boern_med_udgangspunkt": len(a.t.get("fi") or {}), "stoppet": bool(a.t.get("fi_stop"))} if a.intra_boern else None,
         "besked_sensor": besked.state if besked else None,
+        "samvaer": {"boern": len(a.samvaer.get("boern") or {}), "kilder": sorted({c.get("kilde", "") for c in (a.samvaer.get("boern") or {}).values()}),
+                    "funktioner": a.samvaer.get("funktioner") or {}, "haster": a.samvaer.get("haster")} if a.samvaer else None,
         "indstillinger": {"funktioner": [f for f in FUNKTIONER if a.har(f)],
                           "skygge": a.skygge, "tema": o.get(CONF_TEMA), "resume_tid": o.get(CONF_RESUME_TID), "ai": bool(a.ai), "skjul_navne": a.skjul_navne,
                           "kalender": bool(o.get(CONF_KALENDER)), "telefoner": len(o.get(CONF_NOTIFY) or []),

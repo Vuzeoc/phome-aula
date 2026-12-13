@@ -16,7 +16,7 @@ import aiohttp
 from . import intra, sted, tolk
 from .koordinator import styrer
 from .const import (
-    AULA, CONF_INTRA, CONF_KILDER, KILDER, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_IKONER, CONF_FUNKTIONER, CONF_IGNORER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER, CONF_RESUME_TID,
+    AULA, CONF_INTRA, CONF_KILDER, KILDER, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_IKONER, CONF_FUNKTIONER, CONF_IGNORER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER, CONF_RESUME_TID, CONF_SAMVAER, SAMVAER_FUNKTIONER, SAMVAER_KILDER, SAMVAER_VALG,
     CONF_SKJUL, CONF_SKYGGE, CONF_STEDER, CONF_TEMA, CONF_VOKSNE, DOMAIN, TEMAER, FUNKTIONER, STANDARD_FUNKTIONER, STANDARD_RESUME_TID,
 )
 
@@ -281,10 +281,62 @@ class Indstillinger(_Steder, OptionsFlow):
             fejl = {felt[i]: "ikke_emoji" for i, v in valgt.items() if len(v) > 8 or any(c.isalnum() for c in v)}  # tekst løber ud af cirklen
             if not fejl:
                 self._valg[CONF_IKONER] = valgt
-                return await self.async_step_steder()
+                return await self.async_step_samvaer()
             nu = valgt
         return self.async_show_form(step_id="ikoner", errors=fejl, data_schema=vol.Schema({
             vol.Optional(f, description={"suggested_value": nu[i]}): sel.TextSelector() for i, f in felt.items()}))
+
+    async def async_step_samvaer(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Delebørn (valgfrit): hvilke børn, og hvad der kun skal ske på dagene hos mig."""
+        gemt = self.config_entry.options.get(CONF_SAMVAER) or {}
+        boern = self._valg[CONF_BOERN]
+        if user_input is not None:
+            self._sv_boern = [b for b in boern if str(b["id"]) in user_input.get("deleboern", [])]
+            self._valg[CONF_SAMVAER] = {"boern": {}, "funktioner": {f: user_input.get(f, "altid") for f in SAMVAER_FUNKTIONER},
+                                        "haster": bool(user_input.get("haster", True))} if self._sv_boern else {}
+            return await self.async_step_samvaer_barn()
+        valgt = [str(b["id"]) for b in boern if str(b["id"]) in (gemt.get("boern") or {})]
+        fv = gemt.get("funktioner") or {}
+        return self.async_show_form(step_id="samvaer", data_schema=vol.Schema({
+            vol.Optional("deleboern", default=valgt): sel.SelectSelector(sel.SelectSelectorConfig(
+                options=[sel.SelectOptionDict(value=str(b["id"]), label=b["navn"]) for b in boern], multiple=True)),
+            **{vol.Required(f, default=fv.get(f, {"beskeder": "mine_foer", "paamindelser": "mine_foer", "panel": "altid"}.get(f, "mine"))): sel.SelectSelector(sel.SelectSelectorConfig(
+                options=list(SAMVAER_VALG), translation_key="samvaer_valg", mode=sel.SelectSelectorMode.DROPDOWN)) for f in SAMVAER_FUNKTIONER},
+            vol.Required("haster", default=gemt.get("haster", True)): sel.BooleanSelector()}))
+
+    async def async_step_samvaer_barn(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Ét trin pr. delebarn: hvordan ved PHome Aula, hvornår barnet er hos mig?"""
+        if not self._sv_boern:
+            return await self.async_step_steder()
+        b = self._sv_boern[0]
+        gemt = ((self.config_entry.options.get(CONF_SAMVAER) or {}).get("boern") or {}).get(str(b["id"])) or {}
+        fejl = {}
+        if user_input is not None:
+            c = {"kilde": user_input.get("kilde", "kalender")}
+            if c["kilde"] == "kalender" and user_input.get("kalender"):
+                c |= {"kalender": user_input["kalender"], "ord": str(user_input.get("ord") or "").strip()}
+            elif c["kilde"] == "rytme" and user_input.get("start") and int(user_input.get("hos") or 0) > 0:
+                c |= {"start": str(user_input["start"]), "hos": int(user_input["hos"]), "vaek": int(user_input.get("vaek") or 0)}
+            elif c["kilde"] == "entitet" and user_input.get("entitet"):
+                c |= {"entitet": user_input["entitet"]}
+            else:
+                fejl = {"base": f"samvaer_{c['kilde']}"}
+            if not fejl:
+                self._valg[CONF_SAMVAER]["boern"][str(b["id"])] = c
+                self._sv_boern.pop(0)
+                return await self.async_step_samvaer_barn()
+            gemt = gemt | dict(user_input)
+        valgfri = lambda k, v=None: vol.Optional(k, description={"suggested_value": gemt.get(k, v)})  # noqa: E731
+        return self.async_show_form(step_id="samvaer_barn", errors=fejl, description_placeholders={"barn": b["navn"]}, data_schema=vol.Schema({
+            vol.Required("kilde", default=gemt.get("kilde", "kalender")): sel.SelectSelector(sel.SelectSelectorConfig(
+                options=list(SAMVAER_KILDER), translation_key="samvaer_kilde", mode=sel.SelectSelectorMode.LIST)),
+            valgfri("kalender"): sel.EntitySelector(sel.EntitySelectorConfig(domain="calendar")),
+            valgfri("ord", b["fornavn"]): sel.TextSelector(),
+            valgfri("start"): sel.DateSelector(),
+            vol.Optional("hos", default=int(gemt.get("hos", 7))): sel.NumberSelector(sel.NumberSelectorConfig(min=1, max=28, mode=sel.NumberSelectorMode.BOX)),
+            vol.Optional("vaek", default=int(gemt.get("vaek", 7))): sel.NumberSelector(sel.NumberSelectorConfig(min=0, max=28, mode=sel.NumberSelectorMode.BOX)),
+            valgfri("entitet"): sel.EntitySelector(sel.EntitySelectorConfig(domain=["input_boolean", "schedule", "binary_sensor", "switch"])),
+        }))
 
     async def async_step_steder(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._steder_trin("steder", user_input, self.config_entry.options.get(CONF_STEDER) or {},

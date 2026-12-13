@@ -322,6 +322,7 @@ async def main():
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"boern": ["fi_123_Ida", "fi_124_Bo"], "notify": ["notify.mobile_app_a"],
                                                                          "ai_task": "ai_task.test", "funktioner": ["beskeder"], "skygge": False})
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"Ida Test": "🦊", "Bo Test": ""})
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {})  # delebørn: ingen
     assert r["type"] == "create_entry", r
     await hass.async_block_till_done()
     a = entry.runtime_data

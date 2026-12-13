@@ -215,3 +215,17 @@ assert "Tom, hvis ikke relevant" in ud and "Tom kommer" not in ud and "Ida" not 
 assert tolk.MS not in ud and tolk.ME not in ud
 assert tolk.uden_mark(tolk.mark("a" + tolk.MS + "b")) == "ab"  # data kan ikke lave egne mærker
 print("test_tolk: ok (skjul_data)")
+
+# delebørn
+from datetime import timedelta  # noqa: E402
+d0 = date(2026, 12, 14)
+assert [tolk.rytme_hos(d0 + timedelta(days=k), d0, 7, 7) for k in (0, 6, 7, 13, 14, -1)] == [True, True, False, False, True, False]
+assert not tolk.rytme_hos(d0, d0, 0, 0)
+dage = tolk.samvaer_dage([{"summary": "Ida hos far", "start": "2026-12-14", "end": "2026-12-16"},
+                          {"summary": "Bo hos far", "start": "2026-12-20", "end": "2026-12-21"},
+                          {"summary": "Ida weekend", "start": "2026-12-18T17:00:00+01:00", "end": "2026-12-20T00:00:00+01:00"}], "Ida", d0, d0 + timedelta(days=21))
+assert dage == {"2026-12-14", "2026-12-15", "2026-12-18", "2026-12-19"}, dage
+assert tolk.samvaer_dage([{"summary": "x", "start": "2026-12-14", "end": "2026-12-15"}], "", d0, d0) == {"2026-12-14"}  # tomt ord: alle
+t = tolk.samvaer_tillad
+assert t("altid", False, False) and not t("mine", False, True) and t("mine_foer", False, True) and t("mine", None, False) and not t("mine_foer", False, None)
+print("test_tolk: ok (delebørn)")

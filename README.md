@@ -132,6 +132,23 @@ PHome Aula gemmer kun det, panelet viser (seneste resumé og behandlede opslag),
 - **OpenStreetMap:** ved opsætningen af afhentningsvagten sendes kun institutionens navn og kommune til OpenStreetMap (Nominatim) –
   aldrig børnenes navne eller jeres position. Telefonernes placering bruges kun lokalt.
 
+## Delebørn (valgfrit)
+
+Bor et barn kun hos jer en del af tiden, kan PHome Aula holde sig til jeres dage. Det er slået fra, indtil I vælger det under
+**Indstillinger → PHome Aula → tandhjulet** (trinnet *Delebørn*). Vælger I ingen børn, er alt som før.
+
+**Hvornår er barnet hos jer?** Én af tre måder pr. barn:
+
+- **Kalender** – fx samværskalenderen: de dage, en aftale dækker (heldags eller over flere dage). Kun aftaler med et bestemt
+  ord i titlen tæller (som standard barnets navn), eller alle aftaler i kalenderen.
+- **Fast rytme** – fx 7/7 eller 9/5 fra en dag, hvor barnet kommer til jer.
+- **Kontakt eller skema i Home Assistant** – tændt betyder "hos os i dag". Den kender kun i dag.
+
+**Hvad skal kun gælde jeres dage?** For hver del vælger I *Altid*, *Kun mine dage* eller *Mine dage + dagen før*:
+beskeder og opslag, dagens resumé og ugens overblik, afhentningsvagten, påmindelser om fridage og ferie samt aftaler og skole i panelet.
+**Haster-beskeder** (fx syg eller hent tidligere) kan altid komme igennem. Komme/gå vises altid, og andre børn i familien er altid med.
+Kan kalenderen ikke læses, sendes beskeder som normalt (hellere én for meget end én for lidt).
+
 ## ForældreIntra (eksperimentel)
 
 Mange privat- og friskoler bruger ForældreIntra (SkoleIntra) i stedet for Aula. Ved opsætningen (og senere under Indstillinger)
@@ -193,6 +210,9 @@ unexpected pick-ups. Every feature can be turned on or off. PHome Aula only read
 shows the day at a glance. Shadow mode is on by default (no notifications or calendar entries until you turn it off; a chosen AI still reads the texts). A cloud AI
 receives the text of messages and posts (which can mention other children) – pick a local model or no AI if you prefer. The optional
 "Hide names from the AI" (off by default) replaces known names, phone numbers and e-mails with placeholders before sending, and puts them back afterwards.
+
+**Shared custody (optional):** for a child who only lives with you part of the time, messages, summaries, the pick-up guard,
+reminders and the panel can be limited to your days (from a custody calendar, a fixed rotation such as 7/7, or a switch) – urgent messages can always come through.
 
 **Experimental:** ForældreIntra (SkoleIntra, used by many private schools) can be chosen instead of, or together with, Aula – messages only,
 with an ordinary username and password; not yet tested against a real school by the developer.

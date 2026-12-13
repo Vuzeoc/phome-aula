@@ -585,3 +585,41 @@ def genskab(svar: dict, kort: dict[str, str]) -> dict | None:
             v = _TOKEN.sub(lambda m: f(kort[t]) if (t := udstedt(m)) else m.group(), v)
         ud[k] = v
     return ud
+
+
+# ---------- delebørn: hvilke dage er barnet hos mig? ----------
+def rytme_hos(dag: date, start: date, hos: int, vaek: int) -> bool:
+    """Fast rytme (fx 7/7 eller 9/5) fra startdagen, hvor barnet kommer: de første `hos` dage hos mig, så `vaek` dage væk."""
+    n = hos + vaek
+    return n > 0 and (dag - start).days % n < hos
+
+
+def samvaer_dage(evs: list[dict], ord_: str, fra: date, til: date) -> set[str]:
+    """Datoer (ISO) mellem fra og til, som kalenderens aftaler dækker. ord_: kun aftaler med det ord i titlen (tomt = alle)."""
+    r = re.compile(rf"(?<!\w){re.escape(ord_.strip())}(?!\w)", re.I) if ord_.strip() else None
+    ud: set[str] = set()
+    for e in evs:
+        if r and not r.search(str(e.get("summary") or "")):
+            continue
+        try:
+            s = str(e.get("start") or "")
+            start, slut = date.fromisoformat(s[:10]), date.fromisoformat(str(e.get("end") or s)[:10])
+        except ValueError:
+            continue
+        slut_s = str(e.get("end") or "")
+        if slut > start and ("T" not in slut_s or slut_s[11:16] == "00:00"):  # heldagsaftaler (og aftaler til midnat) slutter dagen før
+            slut -= timedelta(days=1)
+        d = max(start, fra)
+        while d <= min(slut, til):
+            ud.add(d.isoformat())
+            d += timedelta(days=1)
+    return ud
+
+
+def samvaer_tillad(valg: str, hos_dag: bool | None, hos_dagen_efter: bool | None) -> bool:
+    """altid · mine (kun dage hos mig) · mine_foer (også dagen før). Ukendt (fx kalenderen kunne ikke læses) = tilladt: hellere en besked for meget."""
+    if valg == "mine":
+        return hos_dag is not False
+    if valg == "mine_foer":
+        return hos_dag is not False or hos_dagen_efter is True
+    return True
