@@ -146,7 +146,7 @@
       },
       "samvaer": {
         "title": "Delebørn (valgfrit)",
-        "description": "Bor et barn kun hos jer en del af tiden, kan PHome Aula holde sig til jeres dage. Vælg ingen børn for at springe over – så er alt som før. Komme/gå vises altid. Valgene gælder delebørnene; andre børn er altid med.",
+        "description": "Bor et barn kun hos jer en del af tiden, kan PHome Aula holde sig til jeres dage. Vælg ingen børn for at springe over – så er alt som før. Valgene gælder delebørnene; andre børn er altid med.",
         "data": {
           "deleboern": "Delebørn",
           "beskeder": "Beskeder og opslag",
@@ -154,11 +154,13 @@
           "afhentning": "Afhentningsvagten",
           "paamindelser": "Påmindelser om fridage og ferie",
           "panel": "Aftaler og skole i panelet",
-          "haster": "Haster-beskeder kommer altid"
+          "haster": "Haster-beskeder kommer altid",
+          "fremmoede": "Komme/gå (status og planlagte tider)"
         },
         "data_description": {
           "haster": "Fx syg eller hent tidligere: sendes også på de andre dage.",
-          "panel": "Aftaler og skoledata for barnet vises kun på dine dage."
+          "panel": "Aftaler og skoledata for barnet vises kun på dine dage.",
+          "fremmoede": "Ved \"Kun mine dage\" viser panelet ikke barnets komme/gå på de andre dage."
         }
       },
       "samvaer_barn": {

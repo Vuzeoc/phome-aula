@@ -300,7 +300,7 @@ class Indstillinger(_Steder, OptionsFlow):
         return self.async_show_form(step_id="samvaer", data_schema=vol.Schema({
             vol.Optional("deleboern", default=valgt): sel.SelectSelector(sel.SelectSelectorConfig(
                 options=[sel.SelectOptionDict(value=str(b["id"]), label=b["navn"]) for b in boern], multiple=True)),
-            **{vol.Required(f, default=fv.get(f, {"beskeder": "mine_foer", "paamindelser": "mine_foer", "panel": "altid"}.get(f, "mine"))): sel.SelectSelector(sel.SelectSelectorConfig(
+            **{vol.Required(f, default=fv.get(f, {"beskeder": "mine_foer", "paamindelser": "mine_foer", "panel": "altid", "fremmoede": "altid"}.get(f, "mine"))): sel.SelectSelector(sel.SelectSelectorConfig(
                 options=list(SAMVAER_VALG), translation_key="samvaer_valg", mode=sel.SelectSelectorMode.DROPDOWN)) for f in SAMVAER_FUNKTIONER},
             vol.Required("haster", default=gemt.get("haster", True)): sel.BooleanSelector()}))
 

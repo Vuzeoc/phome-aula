@@ -145,8 +145,9 @@ Bor et barn kun hos jer en del af tiden, kan PHome Aula holde sig til jeres dage
 - **Kontakt eller skema i Home Assistant** – tændt betyder "hos os i dag". Den kender kun i dag.
 
 **Hvad skal kun gælde jeres dage?** For hver del vælger I *Altid*, *Kun mine dage* eller *Mine dage + dagen før*:
-beskeder og opslag, dagens resumé og ugens overblik, afhentningsvagten, påmindelser om fridage og ferie samt aftaler og skole i panelet.
-**Haster-beskeder** (fx syg eller hent tidligere) kan altid komme igennem. Komme/gå vises altid, og andre børn i familien er altid med.
+beskeder og opslag, dagens resumé og ugens overblik, afhentningsvagten, påmindelser om fridage og ferie, aftaler og skole i panelet samt komme/gå
+(status og planlagte tider – som standard altid).
+**Haster-beskeder** (fx syg eller hent tidligere) kan altid komme igennem. Andre børn i familien er altid med.
 Kan kalenderen ikke læses, sendes beskeder som normalt (hellere én for meget end én for lidt).
 
 ## ForældreIntra (eksperimentel)

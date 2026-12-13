@@ -575,10 +575,11 @@ async def main():
     r = await hass.config_entries.options.async_init(entry.entry_id)
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"kilder": ["aula"]})
     r = await hass.config_entries.options.async_configure(r["flow_id"], {k: v for k, v in entry.options.items() if k in (
-        "boern", "funktioner", "notify", "kalender", "ai_task", "resume_tid", "tema", "skygge")} | {"boern": ["11"], "funktioner": ["beskeder", "resume"], "ai_task": "ai_task.test"})
+        "boern", "funktioner", "notify", "kalender", "ai_task", "resume_tid", "tema", "skygge")} | {"boern": ["11"], "funktioner": ["beskeder", "resume", "fremmoede"], "ai_task": "ai_task.test"})
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"Ida Test Jensen": "🦌"})
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"deleboern": ["11"], "beskeder": "mine", "resume": "mine",
-                                                                         "afhentning": "mine", "paamindelser": "mine_foer", "panel": "mine", "haster": True})
+                                                                         "afhentning": "mine", "paamindelser": "mine_foer", "panel": "mine", "fremmoede": "mine",
+                                                                         "haster": True})
     assert r["step_id"] == "samvaer_barn" and r["description_placeholders"]["barn"] == "Ida Test Jensen", r
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"kilde": "rytme"})
     assert r["errors"] == {"base": "samvaer_rytme"}, r  # mangler første dag
@@ -601,6 +602,10 @@ async def main():
     assert "hos dig" in (await a.dagens_resume())["status"]
     a.v["aftaler"] = [{"dato": d.isoformat(), "tid": "Hele dagen", "navn": "x", "medbring": "", "barn": "Ida"} for d in (i_dag, i_morgen)]
     assert [x["dato"] for x in panel(hass)["aftaler"]] == [i_morgen.isoformat()]  # panelet: kun mine dage
+    a.v["tider"] = {11: [{"dato": d.isoformat(), "ind": "08:00", "ud": "15:00", "ferie": False} for d in (i_dag, i_morgen)]}
+    pd = panel(hass)
+    assert pd["boern"][0]["status"] == "n/a" and pd["boern"][0]["ind"] is None, pd["boern"]  # komme/gå slået fra i dag
+    assert [t["dato"] for t in pd["tider"]["Ida"]] == [i_morgen.isoformat()], pd["tider"]
     # kontakt i HA
     hass.config_entries.async_update_entry(entry, options=entry.options | {"samvaer": entry.options["samvaer"] | {
         "boern": {"11": {"kilde": "entitet", "entitet": "input_boolean.ida_hos_mig"}}}})

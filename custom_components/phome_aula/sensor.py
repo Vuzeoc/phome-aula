@@ -56,12 +56,17 @@ def panel_data(a) -> dict:
     aftaler = [x for x in a.v["aftaler"] if not (b := fornavn.get(x.get("barn")))
                or a.tillad("panel", [b], _dato(x.get("dato")))]
     skole = {n: d for n, d in a.skole().items() if n not in fornavn or a.tillad("panel", [fornavn[n]])}
+    # komme/gå: kan også slås fra på de andre dage (status som "ikke relevant", planlagte tider kun på mine dage)
+    boern = [x if x["fornavn"] not in fornavn or a.tillad("fremmoede", [fornavn[x["fornavn"]]])
+             else x | {"status": "n/a", "ind": None, "ud": None, "exit_with": None} for x in a.status(med_intra=True)]
+    tider = {b["fornavn"]: [t for t in a.v["tider"].get(b["id"], []) if a.tillad("fremmoede", [b], _dato(t.get("dato")))]
+             for b in a.boern} if a.har("fremmoede") else {}
     return copy.deepcopy({
-        "boern": a.status(med_intra=True),
+        "boern": boern,
         "besked": besked, "seneste": a.t["seneste"], "resume": a.t["resume"],
         "aftaler": aftaler, "samtaler": a.v["samtaler"], "opslag": a.v["opslag"] if a.har("opslag") else [],
         "opdateret": a.v.get("opdateret"),
-        "tider": {b["fornavn"]: a.v["tider"].get(b["id"], []) for b in a.boern} if a.har("fremmoede") else {},
+        "tider": tider,
         "ferie": [f | {"barn": next((b["fornavn"] for b in a.boern if b["id"] == f["barn"]), "")} for f in a.v["ferie"]] if a.har("ferie") else [],
         "lukket": a.v["lukket"] if a.har("ferie") else [],
         "fridage": tolk.fridage(dt_util.now().date(), 21, a.v.get("lukket", [])) if a.har("helligdage") else [],
