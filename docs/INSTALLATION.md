@@ -230,6 +230,10 @@ seneste vigtige besked, pak tasken og ugens aftaler fra jeres kalender.
 Fra start er **Skyggetilstand** slået til: PHome Aula læser og viser alt, men sender ingen beskeder og skriver intet i
 kalendere. En valgt AI læser dog stadig teksterne. Det ses på det orange bånd øverst i panelet. Kig panelet igennem et par dage, og slå den fra, når I er trygge.
 
+Når skyggen er slået fra, begynder de funktioner, I har slået til, at arbejde: beskeder på telefonerne (nye beskeder, dagens resumé,
+"Husk i morgen", ferie-påmindelser, ugens overblik og afhentningsadvarsler) og aftaler i kalenderen. Hele listen står i README under
+*Når skyggetilstand slås fra*.
+
 Alt kan ændres bagefter: gå til **Indstillinger → Enheder & tjenester → PHome Aula**, og tryk på **tandhjulet**.
 
 ![Tandhjulet åbner indstillingerne](billeder/guide/07-konfigurer.png)

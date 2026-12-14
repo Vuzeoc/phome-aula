@@ -56,8 +56,29 @@ Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal
 - **Delebørn** – valgfrit: bor et barn kun hos jer en del af tiden, kan beskeder, resumé, påmindelser og panelet holde sig til
   jeres dage ([Delebørn](#delebørn-valgfrit)).
 - **ForældreIntra** – eksperimentelt: beskeder fra skoler med ForældreIntra/SkoleIntra ([ForældreIntra](#forældreintra-eksperimentel)).
-- **Skyggetilstand** – slået til fra start: alt læses og vises, men intet sendes og intet skrives i kalendere, før I slår den fra. AI'en
-  læser dog stadig teksterne, hvis I har valgt en.
+- **Skyggetilstand** – slået til fra start, så I kan se, om PHome Aula forstår tingene rigtigt, før den gør noget. I skygge læses og
+  vises alt i panelet, men intet sendes til telefonerne, og intet skrives i kalendere (en valgt AI læser dog stadig teksterne).
+  Slår I den fra, begynder de funktioner, I har slået til, at arbejde – se [Når skyggetilstand slås fra](#når-skyggetilstand-slås-fra).
+
+## Når skyggetilstand slås fra
+
+Så sker der det her – kun for de funktioner, I har slået til:
+
+**Beskeder på telefonerne**
+- Nye beskeder fra Aula (og ForældreIntra): med AI et kort resumé af det relevante og hvad I skal gøre; haster noget, kommer det som
+  en vigtig besked. Uden AI: afsender og begyndelsen af beskeden (kun direkte beskeder, ikke opslag).
+- Dagens resumé på hverdage fra det tidspunkt, I vælger (standard 15.30).
+- "Husk i morgen" kl. 18 før en helligdag eller lukkedag, og søndag et overblik over næste uge.
+- Påmindelse, hvis I mangler at svare på en ferieanmodning – og igen to dage før fristen.
+- Ugens overblik for skolebørn søndag kl. 18 (kræver AI).
+- Advarsel ved afhentning, hvis barnet går med en, der ikke står i **Må hente**, eller stemples ud, uden at nogen af jer har været der.
+
+**I kalenderen**
+- Aftaler, som AI'en finder i beskederne (forældremøde, udflugt, fødselsdag …).
+- Aulas egne kalendere, hvis **Kopiér Aula-kalendrene** er slået til (standard fra).
+
+Ferie- og fristpåmindelser, der kom, mens skyggen var slået til, huskes ikke som sendt – de kommer, når skyggen slås fra. Gamle
+beskeder fra før installationen sendes ikke.
 
 ## Udseende
 
