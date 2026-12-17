@@ -239,7 +239,8 @@ vælger I **Aula**, **ForældreIntra** eller **begge**.
 - **Aula-beskeder:** Aula-integrationen opdager nye beskeder hvert 5. minut. Derudover kigger PHome Aula selv hvert 20. minut kl. 6–20,
   så beskeder, I læste i Aula først, også kommer med. Beskeder, der er mere end 3 dage gamle, behandles ikke (fx hvis Home Assistant
   har været slukket). Følsomme beskeder kræver MitID og kan kun læses i Aula.
-- **Vedhæftede filer:** kun PDF (højst 3 pr. besked og 10 sider pr. fil) og billeder (højst 4). AI'en kan læse forkert – især håndskrift.
+- **Vedhæftede filer:** kun PDF (højst 3 pr. besked og 10 sider pr. fil) og billeder (højst 4). AI'en kan læse forkert.
+  Prøvet med opdigtede filer og Google Gemini – ikke endnu med et rigtigt billede på en Aula-besked, med håndskrift eller med en lokal model.
 - **Kalendere:** nogle kalendere (fx iCloud via CalDAV) lader ikke Home Assistant slette aftaler. Ret fejl i kalender-appen.
 - **Kun prøvet i lille skala:** udvikleren har ét børnehavebarn i Aula. Flere børn, skolefunktionerne (ugeplan, lektier,
   huskeliste, skolemad), lukkedage og afhentningsadvarslen fra Aula ("gik med") er bygget efter Aulas data og prøvet med

@@ -443,7 +443,7 @@ class Aula:
 
     async def hent_beskeder(self) -> bool:
         """Alle nye Aula-beskeder – også samtidige, og dem I nåede at læse i Aula først (de vises, men giver ingen besked på telefonen).
-        False: Aula gav ikke trådene – så gælder sensorens ene besked."""
+        False: Aula gav ikke alle trådene – så behandles sensorens ene besked også (fingeraftrykket forhindrer dubletter)."""
         async with self._traad_laas:
             return await self._hent_beskeder()
 
@@ -451,6 +451,7 @@ class Aula:
         if (liste := tolk.traade(await self._api(TRAADE))) is None:
             return False
         gammel = (dt_util.as_utc(dt_util.now()) - timedelta(days=TRAAD_DAGE)).isoformat(timespec="seconds")
+        alle = True
         maerke: dict[str, str] = self.t["traade"]  # tråd → tiden for den seneste behandlede besked
         for t in [t for t in liste if t["tid"] > max(maerke.get(t["id"], ""), self.t["traad_fra"], gammel)][:TRAAD_MAKS]:
             fra = max(maerke.get(t["id"], ""), self.t["traad_fra"], gammel)
@@ -459,7 +460,8 @@ class Aula:
                 emne, afsender, tekst = tolk.FOELSOM
                 beskeder = [{"emne": emne, "afsender": afsender, "tekst": tekst, "filer": [], "tid": t["tid"]}]
             elif (beskeder := tolk.traad_beskeder(svar)) is None:
-                continue  # svarede ikke: prøves igen næste gang
+                alle = False  # svarede ikke: prøves igen næste gang
+                continue
             for b in beskeder:
                 if b["tid"] <= fra:
                     continue
@@ -470,7 +472,7 @@ class Aula:
             maerke[t["id"]] = t["tid"]
             self.t["traade"] = maerke = dict(list(maerke.items())[-200:])
             await self._gem()
-        return True
+        return alle
 
     async def _husk_besked(self, kilde: str, afsender: str, emne: str, tekst: str, tid: str | None = None, filer: list[dict] | None = None,
                            **ai: Any) -> None:

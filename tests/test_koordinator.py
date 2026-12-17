@@ -228,11 +228,11 @@ async def filer_og_traade(hass, a):
     assert await a.hent_beskeder() and len(KALD["api"]) == 1 and not KALD["ai"] and not KALD["notify"], KALD
     # Aula svarer ikke på tråden: prøves igen næste gang
     TRAADE[6] = {"emne": "Nede", "kode": 500, "beskeder": [bsk("Vigtigt", minut(8))]}
-    await a.hent_beskeder()
-    assert "Nede" not in emner()
+    assert not await a.hent_beskeder() and "Nede" not in emner()
+    await ny_besked(hass, "Nede", "Pædagog A", "Vigtigt")  # sensoren har den: den kommer frem med det samme
+    assert emner()[0] == "Nede" and len(KALD["ai"]) == 1 and len(KALD["notify"]) == 2
     del TRAADE[6]["kode"]
-    await a.hent_beskeder()
-    assert emner()[0] == "Nede" and len(KALD["ai"]) == 1
+    assert await a.hent_beskeder() and len(KALD["ai"]) == 1 and len(KALD["notify"]) == 2  # tråden virker igen: ingen dublet
 
     # filer: fra som standard – intet hentes, men navnet står i panelet og i prompten
     nulstil()
@@ -332,6 +332,11 @@ async def filer_og_traade(hass, a):
     await runner.cleanup()
     ud, bil = await mod.laes(hass, [{"navn": "x.pdf", "slags": "pdf", "url": ""}], True, True)
     assert ud == [{"navn": "x.pdf", "tekst": ""}] and bil == []
+    FILER["https://media-prod.aula.dk/skrald"] = b"%PDF-1.4 skrald"
+    mod._hent = falsk_hent
+    ud, bil = await mod.laes(hass, [{"navn": "x.pdf", "slags": "pdf", "url": "https://media-prod.aula.dk/skrald"}], True, False)
+    mod._hent = org
+    assert ud == [{"navn": "x.pdf", "tekst": ""}] and bil == [], ud
     TRAADE.clear()
     FILER.clear()
     a.t.update(foer)

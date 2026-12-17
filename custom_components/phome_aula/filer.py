@@ -60,7 +60,7 @@ async def laes(hass: HomeAssistant, filer: list[dict], pdf: bool, billeder: bool
             continue
         antal += er_pdf
         try:
-            async with asyncio.timeout(30):
+            async with asyncio.timeout(30):  # shortcut: en PDF, der er gået i gang, læses færdig i baggrunden (højst 10 sider)
                 data = await _hent(hass, f["url"])
                 type_ = mime(data)
                 if er_pdf and type_ == "application/pdf":

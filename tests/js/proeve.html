@@ -41,11 +41,11 @@
     boern: [{ fornavn: "Ida", institution: "Solsikken", gruppe: "Mariehønen", ikon: "🐞", status: "Kommet", ind: "07:30", ud: null },
             { fornavn: "Bo", institution: "Skovskolen", gruppe: "2.A", status: "Gået", ind: "08:00", ud: "13:45" },
             { fornavn: "Liv", institution: "Skovskolen", gruppe: "5.B", status: "n/a", ind: null, ud: null }].filter((b) => navne.includes(b.fornavn)),
-    besked: valg.ren ? { emne: "Juleklip", afsender: "Pædagog A", tekst: "Husk at tage en saks med i morgen. Tak!" }  // #ren: til README-billeder
+    besked: !valg.kode ? { emne: "Juleklip", afsender: "Pædagog A", tekst: "Husk at tage en saks med i morgen. Tak!" }  // #kode: HTML i teksten skal vises som tekst, aldrig udføres
       : { emne: "Juleklip <script>alert(1)<\/script>", afsender: "Pædagog A", tekst: "Husk at tage en saks med i morgen. <b>Tak!</b>" },
     beskeder: [{ id: "1", kilde: "Aula", afsender: "Pædagog B", emne: "Skovtur", resume: "Skovtur i morgen 9–13. Pak madpakke og drikkedunk.", kalender: ["Skovtur"], haster: true, tid: t(3),
                  tekst: "Kære forældre\n\nI morgen går turen til **skoven** kl. 9–13. Børnene skal have:\n• madpakke\n• drikkedunk\n\nHilsen Mariehønen",
-                 filer: [{ navn: "pakkeliste.pdf", tekst: "Pakkeliste til skovturen\n\nMadpakke og drikkedunk\nVarmt tøj og gummistøvler <b>med navn</b>" }, { navn: "kort_over_skoven_<b>x</b>.jpg", tekst: "" }] },
+                 filer: [{ navn: "pakkeliste.pdf", tekst: "Pakkeliste til skovturen\n\nMadpakke og drikkedunk\nVarmt tøj og gummistøvler med navn" }, { navn: "kort_over_skoven.jpg", tekst: "" }] },
                { id: "2", kilde: "Aula", afsender: "Forælder C", emne: "Glemt hue", uvigtig: true, tid: t(26), tekst: "Er der nogen, der har set en blå hue?" },
                { id: "3", kilde: "Aula", afsender: "Leder", emne: "Nyt fra bestyrelsen", tid: t(50), tekst: "Referatet fra mødet ligger nu på opslagstavlen." },
                { id: "4", kilde: "Aula", afsender: "Pædagog A", emne: "Juleklip", resume: "Tag en saks med fredag.", tid: t(75), tekst: "Husk en saks fredag." }],
