@@ -64,6 +64,18 @@ af = tolk.aftaler([{"summary": "Ida · Skovtur", "start": "2026-12-15T09:00:00+0
                    {"summary": "Ida · Lukkedag", "start": "2026-12-14"}], ["Ida"])
 assert af == [{"dato": "2026-12-14", "tid": "Hele dagen", "navn": "Lukkedag", "medbring": "", "barn": "Ida", "boern": ["Ida"]},
               {"dato": "2026-12-15", "tid": "09.00", "navn": "Skovtur", "medbring": "Madpakke", "barn": "Ida", "boern": ["Ida"]}], af
+# issue 5: et helt skema (3 børn × 8 timer × 15 dage) er med, ikke kun de første dage; issue 6: aftaler fra skemaet mærkes
+sk = [{"summary": f"{b} · Dansk", "start": f"2026-12-{d:02d}T{8 + t:02d}:00:00", "skema": True} for b in ("Ida", "Bo", "Liv") for d in range(1, 16) for t in range(8)]
+assert len(tolk.aftaler(sk, ["Ida", "Bo", "Liv"])) == 360
+assert tolk.aftaler(sk[:1], ["Ida"])[0]["skema"] and tolk.aftaler([{"summary": "Ida · Idræt", "start": "2026-12-15", "description": "Fra Aula (auto)"}], ["Ida"])[0]["skema"]
+# issue 5: Min Uddannelses dato; den tomme .NET-dato og rod giver ingen dato
+for raa, dato in (("/Date(1797465600000)/", "2026-12-17"), ("/Date(1797462000000+0100)/", "2026-12-17"), ("/Date(-62135596800000)/", ""), ("/Date(x)/", ""),
+                  ("2026-12-15T00:00:00", "2026-12-15"), ("2026-12-14T23:00:00Z", "2026-12-15"), (None, "")):
+    assert tolk._mu_dato(raa) == dato, (raa, tolk._mu_dato(raa))
+# issue 7: skæres ved et ord; haster og slået fra: hele teksten
+assert tolk.afkort("Husk madpakke, og regntøj", 16) == "Husk madpakke…" and tolk.afkort("a" * 20, 10) == "a" * 9 + "…"
+assert tolk.mobil("", "Tur. " * 80, ["Skovtur"] * 20, False).count("…") == 2 and len(tolk.mobil("", "Tur. " * 80, ["Skovtur"] * 20, False)) <= 170
+assert tolk.mobil("kort", "Lang", ["Tur"], True) == "Lang I kalenderen: Tur." and tolk.mobil("kort", "Lang", ["Tur"], False) == "kort 📅 Tur"
 # ordgrænse: "Bo" er ikke "Bowling", "Ida" er ikke "Frida"; barnet sættes, så panelet kan vise hvis aftale det er
 af = tolk.aftaler([{"summary": "Bowling med arbejdet", "start": "2026-12-15"}, {"summary": "Frida til tandlæge", "start": "2026-12-15"},
                    {"summary": "Bo · Svømning", "start": "2026-12-15"}], ["Ida", "Bo"])

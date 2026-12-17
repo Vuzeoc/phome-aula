@@ -22,7 +22,7 @@ import aiohttp
 from . import intra, prompt, sted, tolk
 from .const import (
     AULA, AULA_FUNKTIONER, BESKED_SENSOR, CONF_INTRA, CONF_KILDER, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_FUNKTIONER, CONF_IGNORER, CONF_IKONER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER,
-    CONF_RESUME_TID, CONF_SAMVAER, CONF_SKJUL, CONF_SKYGGE, CONF_STEDER, CONF_VOKSNE, DOMAIN, FERIE_VARSEL_DAGE, GAAET, OPSLAG_FRA, OPSLAG_TIL, RESUME_SENEST,
+    CONF_RESUME_TID, CONF_SAMVAER, CONF_SKJUL, CONF_KORTE, CONF_SKYGGE, CONF_STEDER, CONF_VOKSNE, DOMAIN, FERIE_VARSEL_DAGE, GAAET, OPSLAG_FRA, OPSLAG_TIL, RESUME_SENEST,
     FERIE_TIMER, FRIDAG_KL, RESUME_SLUT, STANDARD_FUNKTIONER, STANDARD_RESUME_TID, UGE_OVERBLIK, VED_MINUTTER,
 )
 
@@ -30,6 +30,7 @@ INTRA_ISSUES = ("intra_login", "intra_forbindelse")
 INTRA_STOP = ("intra_login", "intra_kontakt")
 PLADS_FEJL = "AI'en ændrede pladsholderne for navne"  # så får også et opslag en kort besked i stedet for at forsvinde
 _LOGGER = logging.getLogger(__name__)
+SENESTE_TEGN = 700  # panelets "Seneste vigtige besked": hele teksten, også når telefonens er kort
 AI_TID = 120
 
 
@@ -103,6 +104,10 @@ class Aula:
     @property
     def skjul_navne(self) -> bool:
         return bool(self.o.get(CONF_SKJUL, False))
+
+    @property
+    def korte(self) -> bool:
+        return bool(self.o.get(CONF_KORTE, True))
 
     # ---------- delebørn ----------
     @property
@@ -285,6 +290,8 @@ class Aula:
     async def _ai(self, opgave: str, instruktioner: str, struktur: dict, navne: list[str] | None = None) -> dict | None:
         """`navne`: afsendere o.l., der skjules ud over børn, felterne i opsætningen og klassekammerater (kun når Skjul navne er slået til)."""
         self.ai_fejl = ""
+        if self.korte:
+            instruktioner, struktur = instruktioner + prompt.KORT, struktur | prompt.KORT_FELT
         kort: dict[str, str] = {}
         if self.skjul_navne:
             andre = tolk.navne(self.o.get(CONF_IGNORER)) + tolk.navne(self.o.get(CONF_AFHENTERE)) + list(navne or []) + await self._kammerater()
@@ -323,7 +330,8 @@ class Aula:
         data = (r or {}).get("data")
         if not isinstance(data, dict):
             return None
-        if kort and (data := tolk.genskab(data, kort)) is None:  # ændrede eller opfundne pladsholdere: reserven, intet ukendt navn ud
+        # en fejl i det korte felt må ikke kassere resten af svaret
+        if kort and (data := tolk.genskab(data, kort) or tolk.genskab({k: v for k, v in data.items() if k != "kort"}, kort)) is None:  # ændrede eller opfundne pladsholdere: reserven, intet ukendt navn ud
             _LOGGER.warning("PHome Aula: AI-svaret '%s' havde ukendte pladsholdere – bruger reserven", opgave)
             self.ai_fejl = PLADS_FEJL
         return data
@@ -345,7 +353,8 @@ class Aula:
             _LOGGER.debug("PHome Aula (skygge – sendes ikke): %s", titel)
             return
         ekstra = {"group": "aula", "priority": "high" if haster else "normal", "ttl": 0,
-                  "push": {"interruption-level": "time-sensitive" if haster else "active"}} | ({"tag": tag} if tag else {})
+                  "push": {"interruption-level": "time-sensitive" if haster else "active"},
+                  "url": "/phome-aula", "clickAction": "/phome-aula"} | ({"tag": tag} if tag else {})
         for n in self.o.get(CONF_NOTIFY) or []:
             domæne, _, tjeneste = n.rpartition(".")
             await self._kald(domæne or "notify", tjeneste, {"title": titel, "message": tekst, "data": ekstra})
@@ -412,23 +421,24 @@ class Aula:
             if not self.ai or (self.uden_foedselsdage and tolk.foedselsdag(f"{emne} {ren}")):
                 ud = {"ai_ok": False, "relevant": not kun_vigtigt, "haster": False, "resume": ren[:200], "handling": "", "events": []}
                 if not proev and not kun_vigtigt:
-                    self.t["seneste"] = {"afsender": afsender, "emne": emne, "resume": ren[:250], "tid": dt_util.now().isoformat()}
+                    self.t["seneste"] = {"afsender": afsender, "emne": emne, "resume": tolk.afkort(ren, SENESTE_TEGN), "tid": dt_util.now().isoformat()}
                     await self._gem()
-                    await send(f"{kilde} · {afsender or kilde}", f"{emne}: {ren[:200]}" if emne else ren[:200], None)
+                    await send(f"{kilde} · {afsender or kilde}", (f"{emne}: " if emne else "") + tolk.afkort(ren, 200), None)
                 return ud
             svar = await self._ai("Aula besked", prompt.besked(self.alle_boern, i_dag, afsender, emne, ren, self.uden_foedselsdage), prompt.BESKED,
                                 [afsender])
             ok = svar is not None
             resume = tolk.ai_tekst((svar or {}).get("resume"), 300)
             handling = tolk.ai_tekst((svar or {}).get("handling"), 300)
+            kort = tolk.ai_tekst((svar or {}).get("kort"), 300)
             relevant = ok and tolk.ja(svar.get("relevant"))  # "nej": heller ingen aftaler i kalenderen
             evs = tolk.events((svar or {}).get("events_json"), self.alle_boern, i_dag, self.uden_foedselsdage) if relevant else []
             ud = {"ai_ok": ok, "relevant": relevant, "haster": ok and tolk.ja(svar.get("haster")),
-                  "resume": resume, "handling": handling, "events": evs, "ai_fejl": "" if ok else self.ai_fejl}
+                  "resume": resume, "handling": handling, "kort": kort, "events": evs, "ai_fejl": "" if ok else self.ai_fejl}
             if proev:
                 return ud
             if not ok and (not kun_vigtigt or ud["ai_fejl"] == PLADS_FEJL):  # AI'en svarede ikke: beskeden må ikke forsvinde – som uden AI
-                await send(f"{kilde} · {afsender or kilde}", f"{emne}: {ren[:200]}" if emne else ren[:200], None)
+                await send(f"{kilde} · {afsender or kilde}", (f"{emne}: " if emne else "") + tolk.afkort(ren, 200), None)
                 return ud
             # delebørn: handler beskeden om en af mine dage (fx idrætstøj onsdag), sendes den nu – den eftersendes ikke senere
             maa = maa or any(self.tillad("beskeder", boern, datetime.fromisoformat(e["dato"]).date()) for e in evs)
@@ -443,10 +453,11 @@ class Aula:
                         i_kal.append(e["titel"])
                         eksisterende.append({"summary": d["summary"], "start": start})
             if ud["relevant"] and resume and (not kun_vigtigt or ud["haster"] or handling or evs):
-                self.t["seneste"] = {"afsender": afsender, "emne": emne, "resume": f"{resume}"[:250], "tid": dt_util.now().isoformat()}
+                lang = resume + (f" {handling}" if handling and handling not in resume else "")
+                self.t["seneste"] = {"afsender": afsender, "emne": emne, "resume": tolk.mobil("", lang, i_kal, True)[:SENESTE_TEGN],
+                                     "tid": dt_util.now().isoformat()}
                 await self._gem()
-                tekst_ud = resume + (f" {handling}" if handling and handling not in resume else "") + (
-                        f" I kalenderen: {', '.join(i_kal)}." if i_kal else "")
+                tekst_ud = tolk.mobil(kort, lang, i_kal, ud["haster"] or not self.korte)
                 await send(f"{kilde} · {afsender or kilde}{' · HASTER' if ud['haster'] else ''}", tekst_ud, ud["haster"])
             return ud
 
@@ -649,6 +660,7 @@ class Aula:
         svar = await self._ai("Aula dagens resumé", prompt.resume(boern, i_dag, dagens), prompt.RESUME,
                               [p["afsender"] for p in dagens])
         resume, husk = tolk.ai_tekst((svar or {}).get("resume"), 600), tolk.ai_tekst((svar or {}).get("husk"), 300)
+        kort = tolk.ai_tekst((svar or {}).get("kort"), 300)
         ud = {"dato": i_dag.isoformat(), "tekst": resume, "husk": husk, "opslag": len(dagens),
               "billeder": sum(p["billeder"] for p in dagens), "tilstede": tilstede, "sendt": nu.isoformat()}
         if proev or not resume:
@@ -656,7 +668,7 @@ class Aula:
         self.t["resume"], self.t["resume_dato"] = ud, i_dag.isoformat()
         await self._gem()
         navne = " og ".join(b["fornavn"] for b in boern)
-        await self._send(f"{navne}s dag · {prompt.UGEDAGE[i_dag.weekday()]}", (f"Husk: {husk} · " if husk else "") + resume)
+        await self._send(f"{navne}s dag · {prompt.UGEDAGE[i_dag.weekday()]}", tolk.mobil(kort, (f"Husk: {husk} · " if husk else "") + resume, [], not self.korte))
         return ud
 
     def _resume_tid(self) -> tuple[int, int]:
@@ -693,7 +705,7 @@ class Aula:
         if kal:
             evs = (await self._events([kal], 21)).get(kal)  # None: kunne ikke læses – behold de viste aftaler
         else:  # uden egen kalender: direkte fra Aula (titlen får barnets navn, så filtret finder den)
-            evs = [e | {"summary": tolk.titel(aula[k], str(e.get("summary") or ""))}
+            evs = [e | {"summary": tolk.titel(aula[k], str(e.get("summary") or "")), "skema": k.startswith("calendar.skoleskema")}
                    for k, l in (await self._events([k for k in aula if not k.startswith("calendar.samtaler")], 21)).items() for e in l]
         if evs is not None:
             self.v["aftaler"] = tolk.aftaler(evs, fornavne)
@@ -804,7 +816,7 @@ class Aula:
                 return ud | ({"status": f"AI'en svarede ikke: {self.ai_fejl}"} if not tekst else {})
             self.t["uge"], self.t["uge_dato"] = ud, i_dag.isoformat()
             await self._gem()
-            await self._send(f"Ugen for {' og '.join(data)}", (f"Husk: {husk} · " if husk else "") + tekst)
+            await self._send(f"Ugen for {' og '.join(data)}", tolk.mobil(tolk.ai_tekst((svar or {}).get("kort"), 300), (f"Husk: {husk} · " if husk else "") + tekst, [], not self.korte))
             return ud
 
     # ---------- afhentning ----------

@@ -137,6 +137,7 @@ en **AI Task**: den svarer altid i den rigtige form og kan ikke styre noget i hu
 Funktioner, institutionen ikke bruger, viser bare intet.
 
 5. Rul ned, og vælg **telefoner**, **kalender** og **AI**. Felterne nederst:
+   - **Korte beskeder på telefonen** – standard til. Beskederne afkortes til låseskærmen; haster-beskeder afkortes aldrig. Feltet står lige under telefonerne.
    - **Skjul navne for AI'en** – valgfrit, standard fra (se [Børnedata og privatliv](../README.md#børnedata-og-privatliv)).
    - **Dagens resumé fra kl.** – tidligste tidspunkt for resuméet (standard 15.30).
    - **Spring afsendere over** – fx jeres egne navne, så jeres egne beskeder ikke behandles. Udfyldt på forhånd fra Aula (ForældreIntra springer selv jeres sendte beskeder over).

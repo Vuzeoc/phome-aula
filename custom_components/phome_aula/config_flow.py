@@ -19,7 +19,7 @@ from . import intra, sted, tolk
 from .koordinator import styrer
 from .const import (
     AULA, CONF_INTRA, CONF_KILDER, KILDER, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_IKONER, CONF_FUNKTIONER, CONF_IGNORER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER, CONF_RESUME_TID, CONF_SAMVAER, SAMVAER_FUNKTIONER, SAMVAER_KILDER, SAMVAER_VALG,
-    CONF_SKJUL, CONF_SKYGGE, CONF_STEDER, CONF_TEMA, CONF_VOKSNE, DOMAIN, TEMAER, FUNKTIONER, STANDARD_FUNKTIONER, STANDARD_RESUME_TID,
+    CONF_SKJUL, CONF_KORTE, CONF_SKYGGE, CONF_STEDER, CONF_TEMA, CONF_VOKSNE, DOMAIN, TEMAER, FUNKTIONER, STANDARD_FUNKTIONER, STANDARD_RESUME_TID,
 )
 
 
@@ -79,6 +79,7 @@ def _schema(hass: HomeAssistant, boern: list[dict], d: dict) -> vol.Schema:
         vol.Required(CONF_FUNKTIONER, default=list(d.get(CONF_FUNKTIONER, STANDARD_FUNKTIONER))): sel.SelectSelector(sel.SelectSelectorConfig(
             options=list(FUNKTIONER), multiple=True, translation_key="funktioner", mode=sel.SelectSelectorMode.LIST)),
         valgfri(CONF_NOTIFY): sel.SelectSelector(sel.SelectSelectorConfig(options=notify, multiple=True, custom_value=True)),
+        vol.Required(CONF_KORTE, default=d.get(CONF_KORTE, True)): sel.BooleanSelector(),
         valgfri(CONF_KALENDER): sel.EntitySelector(sel.EntitySelectorConfig(domain="calendar")),
         valgfri(CONF_AI): sel.EntitySelector(sel.EntitySelectorConfig(domain=["ai_task", "conversation"],
             exclude_entities=["conversation.home_assistant"])),  # HA's egen Assist forstår ikke opgaven – og ville udføre kommandoer i beskeden

@@ -27,6 +27,8 @@ Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal
 
 - **Beskeder læst for jer** – en ny besked fra Aula (eller ForældreIntra) læses af den AI, I vælger. Er den relevant, får I et kort resumé og hvad I skal gøre
   ("Pak madpakke og drikkedunk"). Haster den (i dag/i morgen), får I en tidsfølsom besked.
+- **Korte beskeder på telefonen** – beskederne afkortes, så det vigtigste kan ses på låseskærmen. Haster-beskeder afkortes aldrig. Den
+  seneste besked, dagens resumé og ugens overblik står i fuld længde i panelet, og et tryk på beskeden åbner det. Kan slås fra.
 - **Aktiviteter i kalenderen** – ture, lukkedage, møder m.m. med dato skrives i den kalender, I vælger, med "Medbring: …". Står
   aftalen der allerede samme dag, oprettes den ikke igen.
 - **Opslag fra institutionen** – hentes hvert 20. minut kl. 6–20. Dagbogsopslag uden noget at gøre giver ingen besked; de kommer i
@@ -52,7 +54,9 @@ Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal
   ud, og ingen af jer har været ved institutionen de sidste 45 minutter. **Ingen zone skal oprettes:** institutionen slås op i
   OpenStreetMap ud fra navn og kommune fra Aula, og I bekræfter stedet på et kort under opsætningen.
 - **Sidepanel** – børnenes dag lige nu med tidslinje, dagens resumé (og "Lav resumé nu"), pak tasken i dag og i morgen, ulæst besked,
-  ugen (bladr to uger frem med pilene), seneste opslag og samtaler. Følger jeres Home Assistant-tema.
+  ugen (bladr to uger frem med pilene), seneste opslag og samtaler. Følger jeres Home Assistant-tema. Har en dag mere end
+  tre aftaler, vises resten med "+… mere". Ting i **Pak tasken**, der kun kommer fra skemaet, er mærket "(efter skemaet)": er timen aflyst
+  i ugeplanen, ved panelet det ikke.
 - **Delebørn** – valgfrit: bor et barn kun hos jer en del af tiden, kan beskeder, resumé, påmindelser og panelet holde sig til
   jeres dage ([Delebørn](#delebørn-valgfrit)).
 - **ForældreIntra** – eksperimentelt: beskeder fra skoler med ForældreIntra/SkoleIntra ([ForældreIntra](#forældreintra-eksperimentel)).

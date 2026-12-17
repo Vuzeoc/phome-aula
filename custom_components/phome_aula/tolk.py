@@ -5,7 +5,7 @@ import hashlib
 import html
 import json
 import re
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 
 FOEDSELSDAG = re.compile(r"f[øo]dsel|f[øo]delsdag|🎂|birthday|fylder", re.IGNORECASE)
 _TAG = re.compile(r"<[^>]+>")
@@ -161,8 +161,11 @@ def synk_nye(aula: dict[str, list[dict]], barn_for: dict[str, str], eksisterende
     return ud[:MAKS_SYNK]
 
 
+AUTO = "Fra Aula (auto)"  # hele beskrivelsen på aftaler kopieret fra Aulas kalendere
+
+
 def synk_data(n: dict) -> dict:
-    d = {"summary": n["summary"], "description": "Fra Aula (auto)"} | ({"location": n["location"]} if n["location"] else {})
+    d = {"summary": n["summary"], "description": AUTO} | ({"location": n["location"]} if n["location"] else {})
     if "T" not in n["start"]:
         return d | {"start_date": n["start"], "end_date": n["end"]}
     return d | {"start_date_time": n["start"], "end_date_time": n["end"]}
@@ -191,7 +194,7 @@ def _start(e: dict) -> tuple[str, str]:
     return s[:10], s[11:16].replace(":", ".")
 
 
-def aftaler(evs: list[dict], fornavne: list[str], maks: int = 60) -> list[dict]:
+def aftaler(evs: list[dict], fornavne: list[str], maks: int = 400) -> list[dict]:
     """Kalenderens aftaler for børnene (navnet i titlen) → panelets liste."""
     ord_ = {f: re.compile(rf"(?<!\w){re.escape(f)}(?!\w)", re.I) for f in fornavne}  # "Bo" ikke i "Bowling", "Ida" ikke i "Frida"
     ud = []
@@ -203,7 +206,8 @@ def aftaler(evs: list[dict], fornavne: list[str], maks: int = 60) -> list[dict]:
         navn = s
         for f in fornavne:
             navn = navn.replace(f"{f} · ", "")
-        ud.append({"dato": dato, "tid": tid, "navn": navn.strip(), "medbring": medbring(e.get("description")), "barn": hvem[0], "boern": hvem})
+        ud.append({"dato": dato, "tid": tid, "navn": navn.strip(), "medbring": medbring(e.get("description")), "barn": hvem[0], "boern": hvem}
+                  | ({"skema": True} if e.get("skema") or str(e.get("description") or "").strip() == AUTO else {}))  # kun fra Aulas egen kalender
     return ud[:maks]
 
 
@@ -461,6 +465,17 @@ def _tekst(v: object, maks: int = 2500) -> str:
     return "" if t.lower() in TOM or "har ingen påmindelser" in t.lower() else t[:maks]
 
 
+def _mu_dato(v: object) -> str:
+    """Afleveringsdatoen fra Min Uddannelse → ÅÅÅÅ-MM-DD. Den kan komme som "/Date(1797465600000)/" (millisekunder siden 1970)."""
+    s = str(v or "")
+    if not s.startswith("/Date("):
+        return lokal(s)[:10]
+    if not (m := re.match(r"/Date\((-?\d{1,14})", s)):
+        return ""
+    d = (datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=min(int(m.group(1)), 10**13))) if int(m.group(1)) > 0 else None
+    return d.astimezone(LOKAL_TZ).date().isoformat() if d else ""  # (.NET's tomme dato er negativ)
+
+
 def skole(a: dict, i_dag: date) -> dict:
     """Barnets skoledata fra sensorens attributter – kun det, der findes. Tom dict, hvis der intet er."""
     ud: dict = {}
@@ -471,7 +486,7 @@ def skole(a: dict, i_dag: date) -> dict:
     for o in [x for k in ("mu_opgaver_data", "mu_opgaver_next_data") if isinstance(a.get(k), list) for x in a[k]]:
         if isinstance(o, dict) and o.get("titel"):
             fag = o.get("fag")
-            opg.append({"titel": ren(o["titel"])[:120], "dato": str(o.get("dato") or "")[:10],
+            opg.append({"titel": ren(o["titel"])[:120], "dato": _mu_dato(o.get("dato")),
                         "fag": ", ".join(map(str, fag)) if isinstance(fag, list) else ren(fag), "indhold": ren(o.get("indhold"))[:300]})
     if opg:
         ud["opgaver"] = sorted(opg, key=lambda o: o["dato"] or "9")[:12]
@@ -528,6 +543,26 @@ def json_svar(tekst: object, struktur: dict) -> dict | None:
 def ai_tekst(v: object, n: int) -> str:
     """AI'ens tekst, før den sendes eller vises: uden links (kan være phishing fra en narret AI) og beskåret."""
     return _LINK.sub("", str(v or "")).strip()[:n]
+
+
+KORT_TEGN = 170  # ca. 4 linjer på telefonens låseskærm
+
+
+def afkort(tekst: object, n: int = KORT_TEGN) -> str:
+    """Højst n tegn, skåret ved et ord og med "…"."""
+    t = " ".join(str(tekst or "").split())
+    if len(t) <= n:
+        return t
+    t = t[:n - 1]
+    return t.rsplit(" ", 1)[0].rstrip(" ,;:.–-") + "…"
+
+
+def mobil(kort: str, lang: str, i_kal: list[str], hel: bool) -> str:
+    """Telefonens besked. hel: hele teksten (haster, eller korte beskeder er slået fra). Ellers AI'ens korte tekst, eller den lange afkortet."""
+    if hel:
+        return lang + (f" I kalenderen: {', '.join(i_kal)}." if i_kal else "")
+    kal = " " + afkort(f"📅 {', '.join(i_kal)}", 60) if i_kal else ""
+    return afkort(kort or lang, KORT_TEGN - len(kal)) + kal
 
 
 # links – også nøgne domæner som "snyd.dk/login" (en narret AI kan sende forældrene videre)

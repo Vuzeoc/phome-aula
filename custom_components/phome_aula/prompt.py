@@ -38,6 +38,12 @@ RESUME = {
     "husk": {"description": "Ting forældrene skal huske, eller tom tekst", "required": True, "selector": {"text": None}},
 }
 
+# Korte beskeder (kan slås fra): et ekstra felt til telefonens låseskærm – idé og tekst fra kristianrp (issue 7)
+KORT_FELT = {"kort": {"description": "Telefonbesked på højst 20 ord, eller tom tekst", "required": True, "selector": {"text": None}}}
+KORT = ("\n\nkort: højst 20 ord på dansk, så det kan læses på telefonens låseskærm: det, forældrene skal gøre eller huske, først (med dag), "
+        "derefter det vigtigste at vide. Udelad aldrig noget, der skal medbringes. Ingen hilsner og ingen gentagelser. Er der intet at gøre eller huske, så det vigtigste eller "
+        "sjoveste. Tom, hvis resume er tom.")
+
 
 def _barn(b: dict) -> str:
     g = f' i gruppen "{b["gruppe"]}"' if b.get("gruppe") else ""

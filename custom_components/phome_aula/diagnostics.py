@@ -33,6 +33,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
                     "funktioner": a.samvaer.get("funktioner") or {}, "haster": a.samvaer.get("haster")} if a.samvaer else None,
         "indstillinger": {"funktioner": [f for f in FUNKTIONER if a.har(f)],
                           "skygge": a.skygge, "tema": o.get(CONF_TEMA), "resume_tid": o.get(CONF_RESUME_TID), "ai": bool(a.ai), "skjul_navne": a.skjul_navne,
+                          "korte_beskeder": a.korte,
                           "kalender": bool(o.get(CONF_KALENDER)), "telefoner": len(o.get(CONF_NOTIFY) or []),
                           "voksne": len(o.get(CONF_VOKSNE) or []), "steder": len(o.get(CONF_STEDER) or {}),
                           "personer": len(o.get(CONF_PERSONER) or []), "ignorer": bool(o.get(CONF_IGNORER)),

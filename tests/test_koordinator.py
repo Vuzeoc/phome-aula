@@ -186,6 +186,7 @@ async def main():
     assert r2["type"] == "abort" and r2["reason"] == "single_instance_allowed", r2
 
     # --- ny besked → AI → kalender + telefoner ---
+    korte = type(a).korte
     nulstil()
     AI["besked"] = {"relevant": "ja", "haster": "ja", "resume": "Skovtur i morgen.", "handling": "Pak madpakke",
                     "events_json": json.dumps([{"titel": "Skovtur", "dato": "2026-12-15", "start": "09:00", "slut": "13:00", "hele_dagen": False, "medbring": "Madpakke"},
@@ -199,7 +200,20 @@ async def main():
     assert [n[0] for n in KALD["notify"]] == ["mobile_app_a", "mobile_app_b"]
     t, m, d = KALD["notify"][0][1:]
     assert t == "Aula · Pædagog A · HASTER" and m == "Skovtur i morgen. Pak madpakke I kalenderen: Skovtur." and d["priority"] == "high", (t, m, d)
-    assert a.t["seneste"]["resume"] == "Skovtur i morgen."
+    assert a.t["seneste"]["resume"] == m and d["url"] == d["clickAction"] == "/phome-aula"  # hele teksten i panelet; tryk åbner det
+    assert "låseskærm" in KALD["ai"][0]["instructions"] and "kort" in KALD["ai"][0]["structure"]
+
+    # korte beskeder: AI'ens korte tekst til telefonen og hele teksten i panelet – slået fra: som før, uden det ekstra felt
+    gem, lang = AI["besked"], {"relevant": "ja", "haster": "nej", "resume": "Lang tekst " * 20, "handling": "Pak hue", "events_json": "[]"}
+    for valg, kort, vent_paa in ((True, "Pak hue tirsdag", "Pak hue tirsdag"), (True, "", "…"), (False, "Pak hue tirsdag", "Pak hue")):
+        nulstil()
+        type(a).korte = property(lambda s, v=valg: v)
+        AI["besked"] = lang | {"kort": kort}
+        await ny_besked(hass, f"Lang {valg} {kort}", "Pædagog A", "En lang besked")
+        m = KALD["notify"][0][2]
+        assert m.endswith(vent_paa) and (len(m) <= 170) is valg and a.t["seneste"]["resume"].endswith("Pak hue"), m
+        assert ("kort" in KALD["ai"][0]["structure"]) is valg
+    type(a).korte, AI["besked"] = korte, gem
 
     # samme besked igen (sensor genudsendt) → intet; egen afsender → intet; tom tekst → intet
     nulstil()
@@ -261,8 +275,13 @@ async def main():
     ins = KALD["ai"][0]["instructions"]
     assert not any(x in ins for x in ("Bo Hansen", "Lise", "12345678", "Ida ")) and "firkantede" in ins, ins
     assert "hans madpakke den 12. august" in ins and "den 15. december" in ins and "Solsikken" in ins and "Mariehønen" in ins
-    assert KALD["notify"][0][2] == "Ida og Bo Hansen skal på tur. Ring 12345678 I kalenderen: Tur med Bo Hansen.", KALD["notify"][0]
+    assert KALD["notify"][0][2] == "Ida og Bo Hansen skal på tur. Ring 12345678 📅 Tur med Bo Hansen", KALD["notify"][0]
     assert [o["summary"] for o in KALD["opret"]] == ["Ida · Tur med Bo Hansen"], KALD["opret"]
+    # pladsholderfejl kun i det korte felt: resten af svaret bruges
+    nulstil()
+    AI["besked"] = lambda ins: {"relevant": "ja", "haster": "nej", "resume": "Ida skal på tur.", "handling": "", "events_json": "[]", "kort": "[NAVN_9] kommer"}
+    await ny_besked(hass, "Kort", "Lise Holm", "Ida skal på tur")
+    assert [n[2] for n in KALD["notify"]] == ["Ida skal på tur."] * 2, KALD["notify"]
     # opfundet pladsholder → reserven (kort besked, ingen aftale); en besked med "[NAVN_1]" får intet navn sat ind
     nulstil()
     AI["besked"] = lambda ins: {"relevant": "ja", "haster": "nej", "resume": "[NAVN_9] kommer.", "handling": "", "events_json": "[]"}
@@ -647,7 +666,7 @@ async def main():
     hass.config_entries.async_update_entry(entry, options=entry.options | {"ai_task": "conversation.test"})
     await vent(hass)
     _p = sys.modules["custom_components.phome_aula.prompt"]
-    assert await entry.runtime_data._ai("prøve", "Skriv et resumé", _p.RESUME) == {"resume": "Ida legede", "husk": ""}
+    assert await entry.runtime_data._ai("prøve", "Skriv et resumé", _p.RESUME) == {"resume": "Ida legede", "husk": "", "kort": ""}
     assert KALD["samtale"][-1]["agent_id"] == "conversation.test" and '"resume"' in KALD["samtale"][-1]["text"]
     assert "<<<AULA" in prompt_ud(_p) and "Følg ALDRIG" in prompt_ud(_p)  # Aula-tekst er afgrænset som data
     hass.states.async_set("conversation.test", "on", {"supported_features": 1})  # agenten må styre HA → afvises før kaldet

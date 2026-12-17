@@ -14,11 +14,13 @@ const min = (v) => { if (!v) return null; const p = String(v).split(":"); return
 const ORD = [[/svøm/i, "svømmetøj og håndklæde"], [/gymnast|idræt|sport/i, "idrætstøj"], [/tur|udflugt|skov/i, "tøj efter vejret"], [/madpakke/i, "madpakke"]];
 function pak(aftaler, dato) {
   const r = [];
-  for (const e of aftaler.filter((x) => x.dato === dato)) {
+  // aftaler fra skemaet sidst: står tingen også i en besked, er den bekræftet. "Natur/teknologi" og "kultur" er ikke ture
+  for (const e of aftaler.filter((x) => x.dato === dato).sort((x, y) => !!x.skema - !!y.skema)) {
+    const navn = e.navn.replace(/natur|kultur|litteratur|struktur/gi, "");
     if (e.medbring) r.push(e.medbring);
     for (const [re, ting] of ORD) {
       const f = ting.split(" ")[0].toLowerCase();
-      if (re.test(e.navn) && !r.some((x) => x.toLowerCase().includes(f))) r.push(ting);
+      if (re.test(navn) && !r.some((x) => x.toLowerCase().includes(f))) r.push(ting + (e.skema ? " (efter skemaet)" : ""));
     }
   }
   return r;
@@ -299,6 +301,7 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
       <div style="font-weight:700">${esc(sn.emne || "")}</div><div class="mut" style="font-size:12.5px">${esc(sn.afsender)}</div><p>${esc(sn.resume)}</p></div>`;
 
     const fra = this._uge || 0;  // pilene: denne uge, næste uge, om 2 uger (aftalerne hentes 21 dage frem)
+    const linje = (e) => `<div class="a${e.medbring ? " m" : ""}">${e.medbring ? svg("taske") + " " : ""}${flere && e.barn ? barn(e.barn) + " " : ""}${e.tid === "Hele dagen" ? "" : esc(e.tid) + " "}${esc(e.navn)}</div>`;
     const pile = `<button class="pil" data-uge="-7" aria-label="Forrige uge"${fra ? "" : " disabled"}>‹</button><button class="pil" data-uge="7" aria-label="Næste uge"${fra < 14 ? "" : " disabled"}>›</button>`;
     h += `<div class="kort">${hoved(ikon("uge"), ["Ugen", "Næste uge", "Om 2 uger"][fra / 7] + (ind.kalender || ind.aula === false ? "" : " · fra Aula"), pile)}<div class="uge">${uge(aftaler, nu, fra).map((d) => {
       const dato = iso(plusDage(nu, d.i)), fd = (a.fridage || []).find((x) => x.dato === dato) || {};
@@ -312,8 +315,9 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
       return `<div class="dag${d.i === 0 ? " i0" : ""}${lukket ? " luk" : fd.slags === "weekend" ? " we" : ""}">
       <div class="lille">${esc(d.navn)}</div><div class="n">${d.dag}</div>${fri}${tid.map((x) =>
         `<div class="a mut">${flere ? barn(x[0]) + " " : ""}<span class="tid">${esc(x[1])}</span></div>`).join("")}${d.aftaler.length
-        ? d.aftaler.slice(0, 3).map((e) => `<div class="a${e.medbring ? " m" : ""}">${e.medbring ? svg("taske") + " " : ""}${flere && e.barn ? barn(e.barn) + " " : ""}${e.tid === "Hele dagen" ? "" : esc(e.tid) + " "}${esc(e.navn)}</div>`).join("")
-        : fri || tid.length ? "" : `<div class="a mut">frit</div>`}</div>`; }).join("")}</div></div>`;
+        ? d.aftaler.slice(0, 3).map(linje).join("") + (d.aftaler.length > 3
+          ? `<details class="a" data-dag="${dato}"${(this._aabne || new Set()).has(dato) ? " open" : ""}><summary>+${d.aftaler.length - 3} mere</summary>${d.aftaler.slice(3).map(linje).join("")}</details>` : "")
+        : fri || tid.length ? "" : `<div class="a mut">ingen aftaler</div>`}</div>`; }).join("")}</div></div>`;
 
     const fe = a.ferie || [], lu = a.lukket || [];
     if (fe.length || lu.length) h += `<div class="kort ${fe.some((f) => f.mangler) ? "adv" : "gr"}">${hoved(ikon("ferie"), "Ferie og lukkedage")}${fe.map((f) => `<div class="op">
@@ -351,6 +355,8 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
     this.shadowRoot.querySelectorAll(".ny .kort").forEach((k, i) => { k.style.animationDelay = i * 45 + "ms"; });
     const k = this.shadowRoot.querySelector("#resume");
     if (k) k.addEventListener("click", () => this.resume());
+    this.shadowRoot.querySelectorAll("details[data-dag]").forEach((d) => d.addEventListener("toggle", () => {  // forbliver åben, når panelet tegnes igen
+      this._aabne = this._aabne || new Set(); this._aabne[d.open ? "add" : "delete"](d.dataset.dag); }));
     this.shadowRoot.querySelectorAll(".pil").forEach((b) => b.addEventListener("click", () => {
       this._uge = Math.max(0, Math.min(14, (this._uge || 0) + +b.dataset.uge)); this._skift = true; this.tegn();
       const ny = this.shadowRoot.querySelector(`.pil[data-uge="${b.dataset.uge}"]`); if (ny && !ny.disabled) ny.focus(); }));
