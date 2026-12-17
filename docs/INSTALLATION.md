@@ -95,7 +95,7 @@ en **AI Task**: den svarer altid i den rigtige form og kan ikke styre noget i hu
 > **Vigtigt:** En samtaleagent, der må styre Home Assistant, kan ikke vælges – en ondsindet besked kunne i princippet bede den
 > om at gøre noget i huset. Vælg en AI Task eller en samtaleagent uden styring.
 
-> **Børnedata:** En AI i skyen (fx Google Gemini eller OpenAI) får teksten fra beskeder og opslag – ikke billeder. Teksten kan
+> **Børnedata:** En AI i skyen (fx Google Gemini eller OpenAI) får teksten fra beskeder og opslag – kun billeder, hvis I selv slår det til. Teksten kan
 > også nævne andre børn. Vil I ikke sende teksterne til en AI-tjeneste, så vælg en lokal model (fx Ollama) eller ingen AI. Uden AI
 > får I stadig korte beskeder om nye Aula-beskeder, ferie og helligdage, og panelet viser komme/gå.
 > Valgfrit kan I slå **Skjul navne for AI'en** til (standard fra): kendte navne skrevet med stort, telefonnumre og e-mails erstattes med
@@ -139,6 +139,8 @@ Funktioner, institutionen ikke bruger, viser bare intet.
 5. Rul ned, og vælg **telefoner**, **kalender** og **AI**. Felterne nederst:
    - **Korte beskeder på telefonen** – standard til. Beskederne afkortes til låseskærmen; haster-beskeder afkortes aldrig. Feltet står lige under telefonerne.
    - **Skjul navne for AI'en** – valgfrit, standard fra (se [Børnedata og privatliv](../README.md#børnedata-og-privatliv)).
+   - **Læs vedhæftede PDF-filer** – valgfrit, standard fra. Teksten i PDF-filer læses i jeres egen Home Assistant, vises i panelet og går med til AI'en.
+   - **Læs vedhæftede billeder** – valgfrit, standard fra. Billeder i beskeder og scannede PDF-filer sendes til AI'en, også almindelige fotos. Kræver en AI Task, der kan tage imod billeder (fx Google Gemini). Virker ikke sammen med Skjul navne (se [Børnedata og privatliv](../README.md#børnedata-og-privatliv)).
    - **Dagens resumé fra kl.** – tidligste tidspunkt for resuméet (standard 15.30).
    - **Spring afsendere over** – fx jeres egne navne, så jeres egne beskeder ikke behandles. Udfyldt på forhånd fra Aula (ForældreIntra springer selv jeres sendte beskeder over).
    - **Må hente** – navne på alle, der må hente, også jer selv (fx "Anne, morfar"). En del af navnet er nok. Tomt felt = ingen advarsel om, hvem barnet gik med.

@@ -19,10 +19,10 @@ from homeassistant.util import dt as dt_util, slugify
 
 import aiohttp
 
-from . import intra, prompt, sted, tolk
+from . import filer as filer_, intra, media_source, prompt, sted, tolk
 from .const import (
     AULA, AULA_FUNKTIONER, BESKED_SENSOR, CONF_INTRA, CONF_KILDER, CONF_AFHENTERE, CONF_AI, CONF_BOERN, CONF_FUNKTIONER, CONF_IGNORER, CONF_IKONER, CONF_KALENDER, CONF_NOTIFY, CONF_PERSONER,
-    CONF_RESUME_TID, CONF_SAMVAER, CONF_SKJUL, CONF_KORTE, CONF_SKYGGE, CONF_STEDER, CONF_VOKSNE, DOMAIN, FERIE_VARSEL_DAGE, GAAET, OPSLAG_FRA, OPSLAG_TIL, RESUME_SENEST,
+    CONF_RESUME_TID, CONF_SAMVAER, CONF_SKJUL, CONF_KORTE, CONF_PDF, CONF_BILLEDER, CONF_SKYGGE, CONF_STEDER, CONF_VOKSNE, DOMAIN, FERIE_VARSEL_DAGE, GAAET, OPSLAG_FRA, OPSLAG_TIL, RESUME_SENEST,
     FERIE_TIMER, FRIDAG_KL, RESUME_SLUT, STANDARD_FUNKTIONER, STANDARD_RESUME_TID, UGE_OVERBLIK, VED_MINUTTER,
 )
 
@@ -31,6 +31,9 @@ INTRA_STOP = ("intra_login", "intra_kontakt")
 PLADS_FEJL = "AI'en ændrede pladsholderne for navne"  # så får også et opslag en kort besked i stedet for at forsvinde
 _LOGGER = logging.getLogger(__name__)
 AI_TID = 120
+TRAADE = "?method=messaging.getThreads&sortOn=date&orderDirection=desc&page=0"
+TRAAD = "?method=messaging.getMessagesForThread&threadId={}&page=0"
+TRAAD_DAGE, TRAAD_MAKS = 3, 8  # ældre beskeder behandles ikke (fx HA slukket i ferien); flere tråde end det: resten næste gang
 
 
 def date_dk(iso: str) -> str:
@@ -55,6 +58,8 @@ class Aula:
         self.lyttere: list[Callable[[], None]] = []
         self._laas = asyncio.Lock()  # én besked ad gangen
         self._opslag_laas = asyncio.Lock()
+        self._traad_laas = asyncio.Lock()
+        self._traad_ny = False
         self._resume_laas = asyncio.Lock()
         self._uge_laas = asyncio.Lock()
         self._synk_laas = asyncio.Lock()
@@ -107,6 +112,21 @@ class Aula:
     @property
     def korte(self) -> bool:
         return bool(self.o.get(CONF_KORTE, True))
+
+    @property
+    def laes_pdf(self) -> bool:
+        return bool(self.o.get(CONF_PDF, False))
+
+    @property
+    def ai_kan_se(self) -> bool:
+        """Kan AI'en tage imod billeder (AITaskEntityFeature.SUPPORT_ATTACHMENTS)? Samtaleagenter kan ikke."""
+        s = self.hass.states.get(self.ai or "")
+        return bool(s and s.domain == "ai_task" and int(s.attributes.get("supported_features") or 0) & 2)
+
+    @property
+    def laes_billeder(self) -> bool:
+        """Navne inde i et billede kan ikke skjules: er Skjul navne slået til, sendes billeder aldrig."""
+        return bool(self.o.get(CONF_BILLEDER, False)) and not self.skjul_navne
 
     # ---------- delebørn ----------
     @property
@@ -166,13 +186,16 @@ class Aula:
     async def start(self) -> None:
         gemt = await self._store.async_load()
         self.t = {"fp": "", "fps": [], "set_ids": [], "foerste": True, "resume_dato": "", "resume": {}, "beskeder": [], "ved": {},
-                  "ferie_mindet": {}, "uge_dato": "", "uge": {}, "fi": {}} | (gemt or {})
+                  "ferie_mindet": {}, "uge_dato": "", "uge": {}, "fi": {}, "traad_fra": "", "traade": {}} | (gemt or {})
         if (s := self.t.pop("seneste", None)) and not self.t["beskeder"]:  # (til og med 0.1.5: kun den seneste besked)
             self.t["beskeder"] = [{"id": "", "kilde": "Aula", "tekst": ""} | s]
         if self.t["fp"] and self.t["fp"] not in self.t["fps"]:  # (fra 0.1.4: kun ét fingeraftryk)
             self.t["fps"].append(self.t["fp"])
         if gemt is None:  # ny installation: den besked, der står nu, er gammel – den behandles ikke
             self.t["fps"] = [f for f in [self._fp()] if f]
+            await self._gem()
+        if not self.t["traad_fra"]:  # første start med tråde: alt før nu er gammelt – undtagen den besked, sensoren viser (se _efter_start)
+            self.t["traad_fra"], self._traad_ny = dt_util.as_utc(dt_util.now()).isoformat(timespec="seconds"), True
             await self._gem()
         lyt = self.entry.async_on_unload
         if self.aula:
@@ -218,6 +241,7 @@ class Aula:
         await self._sikkert("samvaer", self._samvaer_kalendere)  # delebørn: dagene kendes, før ventende beskeder behandles
         if self.aula and (s := self.hass.states.get(self.besked_sensor)):  # kom beskeden, mens vi ikke lyttede (genstart), behandles den nu
             await self._sikkert("besked", lambda: self._ny_besked(s))
+        self._traad_ny = False
         if self.aula and self.har("beskeder") and not s:  # ingen beskedsensor: ellers kommer der bare ingen beskeder, uden at nogen ved hvorfor
             _LOGGER.warning("PHome Aula: Aula-integrationens beskedsensor findes ikke – der kommer ingen Aula-beskeder")
             ir.async_create_issue(self.hass, DOMAIN, "besked_sensor", is_fixable=False, severity=ir.IssueSeverity.WARNING,
@@ -288,7 +312,8 @@ class Aula:
                 self._kam = (i_dag, sorted({n for liste in evs.values() for e in liste if (n := tolk.kammerat(e.get("summary")))}))
         return self._kam[1]
 
-    async def _ai(self, opgave: str, instruktioner: str, struktur: dict, navne: list[str] | None = None) -> dict | None:
+    async def _ai(self, opgave: str, instruktioner: str, struktur: dict, navne: list[str] | None = None,
+                  billeder: list[tuple[str, bytes]] | None = None) -> dict | None:
         """`navne`: afsendere o.l., der skjules ud over børn, felterne i opsætningen og klassekammerater (kun når Skjul navne er slået til)."""
         self.ai_fejl = ""
         if self.korte:
@@ -317,9 +342,10 @@ class Aula:
                     if r["data"] is None:
                         raise ValueError("samtaleagenten svarede ikke med gyldigt JSON")
                 else:
-                    r = await self.hass.services.async_call("ai_task", "generate_data", {
-                        "entity_id": self.ai, "task_name": opgave, "instructions": instruktioner, "structure": struktur},
-                        blocking=True, return_response=True)
+                    with media_source.laan(self.hass, billeder or []) as vedhaeftet:
+                        r = await self.hass.services.async_call("ai_task", "generate_data", {
+                            "entity_id": self.ai, "task_name": opgave, "instructions": instruktioner, "structure": struktur}
+                            | ({"attachments": vedhaeftet} if vedhaeftet else {}), blocking=True, return_response=True)
         except (HomeAssistantError, ValueError, TimeoutError, vol.Invalid) as e:
             _LOGGER.warning("PHome Aula: AI-kaldet '%s' fejlede: %r", opgave, e)
             self.ai_fejl = str(e) or type(e).__name__
@@ -386,38 +412,88 @@ class Aula:
     async def _ny_besked(self, ny) -> None:
         if not ny or ny.state != "on" or not self.har("beskeder"):
             return
-        a = ny.attributes
-        if not str(a.get("text") or "") or tolk.egen(a.get("sender"), tolk.navne(self.o.get(CONF_IGNORER))):
+        if not self._traad_ny and await self._sikkert("hent_beskeder", self.hent_beskeder):  # sensoren viser kun én besked: alle nye hentes i stedet
             return
-        fp = tolk.fingeraftryk(a.get("subject"), a.get("sender"), a.get("text"))
-        if fp in self.t["fps"]:  # de seneste 20: en ældre ulæst besked, der bliver "seneste" igen, er ikke ny
-            return
+        a = ny.attributes  # Aula gav ikke trådene: sensorens ene besked
+        if str(a.get("text") or ""):
+            await self._en_besked({"afsender": str(a.get("sender") or ""), "emne": str(a.get("subject") or ""), "tekst": str(a.get("text") or "")})
+
+    async def _en_besked(self, b: dict, stille: bool = False) -> bool:
+        """Én Aula-besked, højst én gang. False: afbrudt af en genindlæsning – tages igen ved næste start."""
+        afsender, emne, tekst = b["afsender"], b["emne"], b["tekst"]
+        if tolk.egen(afsender, tolk.navne(self.o.get(CONF_IGNORER))):
+            return True
+        foelsom = (emne, afsender, tekst) == tolk.FOELSOM
+        fp = tolk.fingeraftryk(emne, afsender, tekst)
+        # de seneste 20: en ældre ulæst besked, der bliver "seneste" igen, er ikke ny. I tråde er to ens tekster (følsom, kun filer) to beskeder
+        if fp in self.t["fps"] and not ("filer" in b and (foelsom or not tekst)):
+            return True
         self.t["fps"] = [*self.t["fps"], fp][-20:]
         try:
-            await self.behandl(str(a.get("sender") or ""), str(a.get("subject") or ""), str(a.get("text") or ""))
+            r = await self.behandl(afsender, emne, tekst, filer=b.get("filer"), stille=stille, uden_ai=foelsom, tid=b.get("tid"))
+            if r.get("stoppet"):
+                return False
         except Exception:  # noqa: BLE001 – beskeden må ikke forsvinde lydløst
             _LOGGER.exception("PHome Aula: beskeden kunne ikke behandles")
-            await self._husk_besked("Aula", str(a.get("sender") or ""), str(a.get("subject") or ""), str(a.get("text") or ""))
-            if self.tillad("beskeder") or self.samvaer.get("haster", True):  # ukendt indhold: kan haste
+            await self._husk_besked("Aula", afsender, emne, tekst)
+            if not stille and (self.tillad("beskeder") or self.samvaer.get("haster", True)):  # ukendt indhold: kan haste
                 await self._send("Aula · ny besked", "Der er en ny besked i Aula, som PHome Aula ikke kunne behandle. Læs den i panelet.")
         await self._gem()  # gemt efter behandlingen: afbrydes den af en genstart, tages beskeden igen ved næste start
+        return True
 
-    async def _husk_besked(self, kilde: str, afsender: str, emne: str, tekst: str, **ai: Any) -> None:
+    async def hent_beskeder(self) -> bool:
+        """Alle nye Aula-beskeder – også samtidige, og dem I nåede at læse i Aula først (de vises, men giver ingen besked på telefonen).
+        False: Aula gav ikke trådene – så gælder sensorens ene besked."""
+        async with self._traad_laas:
+            return await self._hent_beskeder()
+
+    async def _hent_beskeder(self) -> bool:
+        if (liste := tolk.traade(await self._api(TRAADE))) is None:
+            return False
+        gammel = (dt_util.as_utc(dt_util.now()) - timedelta(days=TRAAD_DAGE)).isoformat(timespec="seconds")
+        maerke: dict[str, str] = self.t["traade"]  # tråd → tiden for den seneste behandlede besked
+        for t in [t for t in liste if t["tid"] > max(maerke.get(t["id"], ""), self.t["traad_fra"], gammel)][:TRAAD_MAKS]:
+            fra = max(maerke.get(t["id"], ""), self.t["traad_fra"], gammel)
+            svar = await self._kald(AULA, "api_call", {"uri": TRAAD.format(t["id"])}, svar=True)  # kun GET: markerer ikke beskeden som læst
+            if isinstance(svar, dict) and (svar.get("status") or {}).get("code") == 403:  # kræver MitID
+                emne, afsender, tekst = tolk.FOELSOM
+                beskeder = [{"emne": emne, "afsender": afsender, "tekst": tekst, "filer": [], "tid": t["tid"]}]
+            elif (beskeder := tolk.traad_beskeder(svar)) is None:
+                continue  # svarede ikke: prøves igen næste gang
+            for b in beskeder:
+                if b["tid"] <= fra:
+                    continue
+                if self.stoppet or not await self._en_besked(b, stille=t["laest"]):
+                    return True
+                maerke[t["id"]] = b["tid"]
+            maerke.pop(t["id"], None)  # bagest i rækken, så de ældste tråde glemmes først
+            maerke[t["id"]] = t["tid"]
+            self.t["traade"] = maerke = dict(list(maerke.items())[-200:])
+            await self._gem()
+        return True
+
+    async def _husk_besked(self, kilde: str, afsender: str, emne: str, tekst: str, tid: str | None = None, filer: list[dict] | None = None,
+                           **ai: Any) -> None:
         """Panelets liste "Beskeder": AI'ens tekst og hele den oprindelige besked, så den kan læses uden at åbne Aula."""
-        ny = {"id": tolk.fingeraftryk(emne, afsender, tekst), "kilde": kilde, "afsender": afsender, "emne": emne,
-              "tekst": tolk.formateret(tekst), "tid": dt_util.now().isoformat()} | ai
+        ny = {"id": tolk.fingeraftryk(emne, afsender, tekst or (tid if filer else "")), "kilde": kilde, "afsender": afsender, "emne": emne,
+              "tekst": tolk.formateret(tekst),
+              "tid": (dt_util.as_local(datetime.fromisoformat(tid)) if tid else dt_util.now()).isoformat()} | ai
+        if filer:
+            ny["filer"] = [{"navn": f["navn"], "tekst": f["tekst"]} for f in filer]
         self.t["beskeder"] = tolk.husk_beskeder(self.t["beskeder"], ny, dt_util.now())
         await self._gem()
 
     async def behandl(self, afsender: str, emne: str, tekst: str, kun_vigtigt: bool = False, proev: bool = False, kilde: str = "Aula",
-                      boern: list[dict] | None = None) -> dict:
+                      boern: list[dict] | None = None, filer: list[dict] | None = None, stille: bool = False, uden_ai: bool = False,
+                      tid: str | None = None) -> dict:
         """En Aula-besked eller et opslag: AI'en tolker, aftaler i kalenderen, besked til telefonerne. proev=True ændrer intet.
-        boern: de børn, beskeden handler om (delebørn: besked kun på deres dage – haster-beskeder altid, hvis valgt)."""
+        boern: de børn, beskeden handler om (delebørn: besked kun på deres dage – haster-beskeder altid, hvis valgt).
+        filer: fra tolk.filer. stille: allerede læst i Aula – kalender og panel, men ingen besked. uden_ai: følsom besked."""
         maa = True
 
         async def send(titel: str, tekst_: str, haster: bool | None = False) -> None:
             """haster=None: ukendt (ingen AI eller AI'en svarede ikke) – sendes som en mulig haster-besked (hellere én for meget)."""
-            if maa or ((haster or haster is None) and self.samvaer.get("haster", True)):
+            if not stille and (maa or ((haster or haster is None) and self.samvaer.get("haster", True))):
                 await self._send(titel, tekst_, bool(haster))
         async with self._laas:
             if self.stoppet and not proev:  # genindlæses: tages igen ved næste start
@@ -425,16 +501,28 @@ class Aula:
             maa = self.tillad("beskeder", boern)  # (først her: låsen og AI'en kan tage tid)
             ren = tolk.ren(tekst)
             i_dag = dt_util.now().date()
+            foedsel = lambda s: self.uden_foedselsdage and tolk.foedselsdag(s)  # noqa: E731
+            ai = bool(self.ai) and not uden_ai and not foedsel(f"{emne} {ren}")
+            laeste, billeder = await filer_.laes(self.hass, filer or [], self.laes_pdf, ai and self.laes_billeder and self.ai_kan_se)
+            husk = {"tid": tid, "filer": laeste}
             # uden AI – eller fødselsdage fravalgt og teksten er en fødselsdag (sendes ikke til AI'en):
             # kun en kort besked om direkte beskeder (ikke opslag)
-            if not self.ai or (self.uden_foedselsdage and tolk.foedselsdag(f"{emne} {ren}")):
+            kort_ud = (f"{emne}: " if emne else "") + (tolk.afkort(ren, 200) or ("Vedhæftet: " + ", ".join(f["navn"] for f in laeste) if laeste else ""))
+            if not ai:
                 ud = {"ai_ok": False, "relevant": not kun_vigtigt, "haster": False, "resume": ren[:200], "handling": "", "events": []}
                 if not proev and not kun_vigtigt:
-                    await self._husk_besked(kilde, afsender, emne, tekst)
-                    await send(f"{kilde} · {afsender or kilde}", (f"{emne}: " if emne else "") + tolk.afkort(ren, 200), None)
+                    await self._husk_besked(kilde, afsender, emne, tekst, **husk)
+                    await send(f"{kilde} · {afsender or kilde}", kort_ud, None)
                 return ud
-            svar = await self._ai("Aula besked", prompt.besked(self.alle_boern, i_dag, afsender, emne, ren, self.uden_foedselsdage), prompt.BESKED,
-                                [afsender])
+            def spoerg(b: list[tuple[str, bytes]]) -> Any:
+                # en PDF om en fødselsdag (fravalgt) nævnes kun ved navn, og filer, AI'en ikke får alligevel, står som ulæste
+                f = [x if b else {k: v for k, v in x.items() if k != "ai"} for x in laeste]
+                f = [x | {"tekst": ""} if foedsel(x["tekst"]) else x for x in f]
+                return self._ai("Aula besked", prompt.besked(self.alle_boern, i_dag, afsender, emne, ren, self.uden_foedselsdage, f, len(b)),
+                                prompt.BESKED, [afsender], b)
+            svar = await spoerg(billeder)
+            if svar is None and billeder:  # AI'en kunne ikke bruge filerne: beskeden læses som ellers
+                svar = await spoerg([])
             ok = svar is not None
             resume = tolk.ai_tekst((svar or {}).get("resume"), 300)
             handling = tolk.ai_tekst((svar or {}).get("handling"), 300)
@@ -446,8 +534,8 @@ class Aula:
             if proev:
                 return ud
             if not ok and (not kun_vigtigt or ud["ai_fejl"] == PLADS_FEJL):  # AI'en svarede ikke: beskeden må ikke forsvinde – som uden AI
-                await self._husk_besked(kilde, afsender, emne, tekst)
-                await send(f"{kilde} · {afsender or kilde}", (f"{emne}: " if emne else "") + tolk.afkort(ren, 200), None)
+                await self._husk_besked(kilde, afsender, emne, tekst, **husk)
+                await send(f"{kilde} · {afsender or kilde}", kort_ud, None)
                 return ud
             # delebørn: handler beskeden om en af mine dage (fx idrætstøj onsdag), sendes den nu – den eftersendes ikke senere
             maa = maa or any(self.tillad("beskeder", boern, datetime.fromisoformat(e["dato"]).date()) for e in evs)
@@ -463,13 +551,13 @@ class Aula:
                         eksisterende.append({"summary": d["summary"], "start": start})
             if ud["relevant"] and resume and (not kun_vigtigt or ud["haster"] or handling or evs):
                 lang = resume + (f" {handling}" if handling and handling not in resume else "")
-                await self._husk_besked(kilde, afsender, emne, tekst, resume=lang, kalender=i_kal, haster=ud["haster"])
+                await self._husk_besked(kilde, afsender, emne, tekst, resume=lang, kalender=i_kal, haster=ud["haster"], **husk)
                 if not kort and handling and handling not in resume and len(lang) > 100:  # ingen kort tekst: det, I skal gøre, må ikke skæres væk
                     kort = f"{handling} · {resume}"
                 tekst_ud = tolk.mobil(kort, lang, i_kal, ud["haster"] or not self.korte)
                 await send(f"{kilde} · {afsender or kilde}{' · HASTER' if ud['haster'] else ''}", tekst_ud, ud["haster"])
             elif ok and not kun_vigtigt:  # ikke vigtig: ingen besked, og i panelet kun under "sorteret fra"
-                await self._husk_besked(kilde, afsender, emne, tekst, uvigtig=not relevant)
+                await self._husk_besked(kilde, afsender, emne, tekst, uvigtig=not relevant, **husk)
             return ud
 
     # ---------- opslag ----------
@@ -479,7 +567,8 @@ class Aula:
               f"&limit={antal}&isUnread=false&ownPost=false"
         if (r := await self._api(uri)) is None:  # også Aulas fejlsvar: panelets opslag og første kørsel røres ikke
             return None
-        return tolk.opslag(r, self.boern, lambda s: dt_util.as_local(datetime.fromisoformat(s)))
+        poster = tolk.opslag(r, self.boern, lambda s: dt_util.as_local(datetime.fromisoformat(s)))
+        return poster if self.laes_pdf else [p | {"filer": []} for p in poster]
 
     async def hent_opslag(self, proev: bool = False) -> dict:
         async with self._opslag_laas:  # tik, opstart og tjenesten må ikke behandle de samme opslag samtidig
@@ -489,7 +578,7 @@ class Aula:
         poster = await self._hent_poster()
         if poster is None:
             return {"fejl": "Aula svarede ikke"}
-        self.v["opslag"] = [p | {"tekst": p["tekst"][:420]} for p in poster[:6]]
+        self.v["opslag"] = [{k: v for k, v in p.items() if k != "filer"} | {"tekst": p["tekst"][:420]} for p in poster[:6]]  # uden de signerede adresser
         alle = tolk.nye_opslag(poster, self.t["set_ids"], self.t["foerste"], dt_util.now().date(), maks=len(poster))
         nye = alle[:5]
         ud = {"antal_hentet": len(poster), "foerste_koersel": self.t["foerste"], "nye": [p["titel"] for p in nye]}
@@ -505,7 +594,7 @@ class Aula:
                 break
             try:
                 r = await self.behandl(f"{p['afsender']} ({p['gruppe']})", p["titel"], p["tekst"], kun_vigtigt=True,
-                                       boern=tolk.opslag_boern(p["gruppe"], self.boern))
+                                       boern=tolk.opslag_boern(p["gruppe"], self.boern), filer=p["filer"], tid=p["tid"])
             except Exception:  # noqa: BLE001 – ét opslag, der fejler, må ikke stoppe de andre (og gentages ikke)
                 _LOGGER.exception("PHome Aula: et opslag kunne ikke behandles")
                 r = {"ai_ok": True}
@@ -895,6 +984,8 @@ class Aula:
         m, sik = nu.minute, self._sikkert
         if m % 20 == 0 and OPSLAG_FRA <= nu.hour < OPSLAG_TIL and self.har("opslag"):
             await sik("hent_opslag", self.hent_opslag)
+        if m % 20 == 5 and OPSLAG_FRA <= nu.hour < OPSLAG_TIL and self.aula and self.har("beskeder"):  # beskeder, sensoren ikke viste
+            await sik("hent_beskeder", self.hent_beskeder)
         if m % 20 == 10 and OPSLAG_FRA <= nu.hour < OPSLAG_TIL and self.intra and self.har("beskeder"):  # ForældreIntra: hvert 20. min, forskudt
             await sik("hent_intra", self.hent_intra)
         if (nu.hour, m) == (FRIDAG_KL, 0) and self.har("helligdage"):

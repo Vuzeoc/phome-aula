@@ -6,6 +6,7 @@ import html
 import json
 import re
 from datetime import date, datetime, time, timedelta, timezone
+from urllib.parse import urlsplit
 
 FOEDSELSDAG = re.compile(r"f[øo]dsel|f[øo]delsdag|🎂|birthday|fylder", re.IGNORECASE)
 _TAG = re.compile(r"<[^>]+>")
@@ -49,6 +50,12 @@ def formateret(tekst: object) -> str:
     return re.sub(r"\*\*\s*\*\*", "", t)  # tom fed (fx <b></b>)
 
 
+def formateret_tekst(tekst: str) -> str:
+    """Ren tekst (fra en PDF) → samme mellemrum og tomme linjer som formateret()."""
+    linjer = [re.sub(r"[ \t\r\f\v\xa0]+", " ", l).strip() for l in tekst.replace("*", "").replace("\x00", "").split("\n")]
+    return _TOMME_LINJER.sub("\n\n", "\n".join(linjer)).strip()
+
+
 def ja(v: object) -> bool:
     """AI'ens ja/nej-felt – også "Ja", " ja " og true."""
     return v is True or str(v or "").strip().lower() in ("ja", "yes", "true")
@@ -61,6 +68,74 @@ def foedselsdag(tekst: str) -> bool:
 
 def fingeraftryk(emne: object, afsender: object, tekst: object) -> str:
     return hashlib.md5(f"{emne or ''}|{afsender or ''}|{tekst or ''}".encode()).hexdigest()
+
+
+# ---------- vedhæftede filer og beskedtråde (aula.api_call, messaging.*) ----------
+def aula_url(url: object) -> bool:
+    """Filer hentes kun over https hos aula.dk."""
+    try:
+        u = urlsplit(str(url or ""))
+        return u.scheme == "https" and (u.hostname or "").endswith(".aula.dk") and u.port in (None, 443) and not u.username
+    except ValueError:
+        return False
+
+
+def filer(vedhaeftede: object) -> list[dict]:
+    """Aulas `attachments` → [{navn, slags: pdf/billede/andet, url}]. Adresserne er signerede og udløber: de må aldrig gemmes eller logges."""
+    ud = []
+    for v in vedhaeftede if isinstance(vedhaeftede, list) else []:
+        if not isinstance(v, dict):
+            continue
+        m = v["media"] if isinstance(v.get("media"), dict) else {}
+        f = next((x for x in (v.get("file"), m.get("file")) if isinstance(x, dict)), {})
+        navn = str(v.get("name") or f.get("name") or "Fil")[:120]
+        if m.get("mediaType") == "image" or (not m and re.search(r"\.(jpe?g|png|webp)$", navn, re.I)):
+            slags_, url = "billede", m.get("largeThumbnailUrl") or f.get("url")  # 1200 px er nok til at læse tekst
+        else:
+            slags_, url = "pdf" if navn.lower().endswith(".pdf") and not m else "andet", f.get("url")
+        ud.append({"navn": navn, "slags": slags_, "url": url if aula_url(url) else ""})
+    return ud
+
+
+FOELSOM = ("Følsom besked", "Ukendt afsender", "Log ind på Aula med MitID for at læse denne besked.")  # ordret som Aula-integrationens sensor
+
+
+def _utc(v: object) -> str:
+    """ISO-tid → UTC i én form, så tider kan sammenlignes som tekst. "" = ukendt."""
+    try:
+        t = datetime.fromisoformat(str(v))
+    except ValueError:
+        return ""
+    return t.astimezone(timezone.utc).isoformat(timespec="seconds") if t.tzinfo else ""
+
+
+def traade(svar: object) -> list[dict] | None:
+    """messaging.getThreads → [{id, tid for seneste besked, laest}], ældste først. None = intet brugbart svar."""
+    data = _data(svar)
+    liste = data.get("threads") if isinstance(data, dict) else None
+    if not isinstance(liste, list):
+        return None
+    ud = [{"id": str(t["id"]), "tid": tid, "laest": bool(t.get("read"))} for t in liste
+          if isinstance(t, dict) and t.get("id") is not None and (tid := _utc((t.get("latestMessage") or {}).get("sendDateTime")))]
+    return sorted(ud, key=lambda t: t["tid"])
+
+
+def traad_beskeder(svar: object) -> list[dict] | None:
+    """messaging.getMessagesForThread → beskederne, ældste først. Emne, afsender og tekst ordret som Aula-integrationens sensor (samme fingeraftryk).
+    None = intet brugbart svar."""
+    data = _data(svar)
+    if not isinstance(data, dict) or not isinstance(data.get("messages"), list):
+        return None
+    ud = []
+    for b in data["messages"]:
+        if not isinstance(b, dict) or b.get("messageType") != "Message" or b.get("deletedAt") or not (tid := _utc(b.get("sendDateTime"))):
+            continue
+        t = b.get("text")
+        tekst, f = str((t.get("html") if isinstance(t, dict) else t) or ""), filer(b.get("attachments"))
+        if tekst or f:
+            ud.append({"emne": str(data.get("subject") or ""), "afsender": str((b.get("sender") or {}).get("fullName") or "Ukendt afsender"),
+                       "tekst": tekst, "filer": f, "tid": tid})
+    return sorted(ud, key=lambda b: b["tid"])
 
 
 BESKEDER_DAGE, BESKEDER_MAKS, UVIGTIGE_MAKS = 14, 30, 10
@@ -244,7 +319,8 @@ def opslag(svar: object, boern: list[dict], lokal) -> list[dict]:
                    "tekst": ren((p.get("content") or {}).get("html") if isinstance(p.get("content"), dict) else "")[:1800],
                    "tid": tid.isoformat(), "afsender": str((p.get("ownerProfile") or {}).get("fullName") or ""),
                    "gruppe": grupper, "slags": slags(grupper, boern),
-                   "billeder": len(p.get("attachments") or [])})
+                   "billeder": sum(1 for a in p.get("attachments") or [] if not (isinstance(a, dict) and a.get("file"))),
+                   "filer": [f for f in filer(p.get("attachments")) if f["slags"] == "pdf"]})
     return ud
 
 
@@ -260,7 +336,7 @@ def slags(grupper: str, boern: list[dict]) -> str:
 def nye_opslag(poster: list[dict], set_ids: list[str], foerste: bool, i_dag: date, maks: int = 5) -> list[dict]:
     """Ubehandlede opslag (ældste først). Første kørsel: kun dagens; ellers kun i dag og i går (fx nyt barn eller opslag slået til senere)."""
     fra = i_dag.isoformat() if foerste else (i_dag - timedelta(days=1)).isoformat()
-    return [p for p in reversed(poster) if p["id"] not in set_ids and p["tekst"] and p["tid"][:10] >= fra][:maks]
+    return [p for p in reversed(poster) if p["id"] not in set_ids and (p["tekst"] or p.get("filer")) and p["tid"][:10] >= fra][:maks]
 
 
 def husk_ids(set_ids: list[str], poster: list[dict]) -> list[str]:

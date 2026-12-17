@@ -31,8 +31,39 @@ SKOLE = {"ugeplan": "<p>Mandag: <b>idræt</b></p>", "ugeplan_next": "Not availab
          "huskelisten": "Ida har ingen påmindelser.", "mu_opgaver_data": [{"titel": "Læs s. 10", "dato": "2026-12-15", "fag": ["Dansk"], "indhold": "x"}],
          "skolemad_today": "Lasagne"}
 POSTER: list = []
+TRAADE: dict[int, dict] = {}  # tom: Aula giver ikke trådene, og sensorens ene besked bruges
+FILER: dict[str, bytes] = {}
+
+
+def lav_pdf(tekst: str) -> bytes:
+    """En lille, gyldig PDF med én linje tekst pr. linje."""
+    ind = b"BT /F1 12 Tf 14 TL 50 700 Td " + b" ".join(b"(" + l.encode("cp1252") + b") Tj T*" for l in tekst.split("\n")) + b" ET"
+    dele = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+            b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 5 0 R/Resources<</Font<</F1 4 0 R>>>>>>",
+            b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+            b"<</Length %d>>stream\n%s\nendstream" % (len(ind), ind)]
+    ud, pos = b"%PDF-1.4\n", []
+    for i, d in enumerate(dele, 1):
+        pos.append(len(ud))
+        ud += b"%d 0 obj%s endobj\n" % (i, d)
+    xref = len(ud)
+    return ud + b"xref\n0 6\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % p for p in pos) + b"trailer<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % xref
+
+
+def fil(navn, indhold=b"", billede=False):
+    """En vedhæftning i Aulas format (file for dokumenter, media for billeder)."""
+    url = f"https://media-prod.aula.dk/{navn}?Signature=HEMMELIG"
+    FILER[url] = indhold
+    f = {"id": 1, "url": url, "name": navn, "scanningStatus": "bypassed"}
+    return {"id": 1, "name": navn, "status": "available", "file": None if billede else f, "link": None, "document": None,
+            "media": {"mediaType": "image", "file": f, "largeThumbnailUrl": url} if billede else None}
+
+
+def bsk(tekst, tid, afsender="Pædagog A", filer=None, type_="Message", slettet=None):
+    return {"id": "m", "sendDateTime": tid.astimezone(dtu.UTC).isoformat(), "deletedAt": slettet, "messageType": type_, "text": {"html": tekst} if tekst else None,
+            "hasAttachments": bool(filer), "sender": {"fullName": afsender}, "attachments": filer}
 AI = {"besked": None, "resume": None, "fejl": False}
-KALD = {"ai": [], "notify": [], "opret": [], "api": []}
+KALD = {"ai": [], "notify": [], "opret": [], "api": [], "set": []}
 KAL: dict[str, list] = {"calendar.familie": [], "calendar.ugeplan_ida": [], "calendar.samtaler_ida": [], "calendar.ugeplan_frida": []}
 
 
@@ -48,6 +79,14 @@ async def falsk_api(call):
     for m, svar in (("getVacationRegistrationsByChildren", FERIE), ("getPresenceTemplates", TIDER), ("getClosedDays", LUKKET)):
         if m in call.data["uri"]:
             return svar
+    if "messaging.getThreads" in call.data["uri"] and TRAADE:
+        return {"status": {"code": 0}, "data": {"threads": [{"id": i, "subject": t["emne"], "read": t.get("laest", False),
+                "latestMessage": {"id": "x", "sendDateTime": t["beskeder"][0]["sendDateTime"]}} for i, t in TRAADE.items()]}}
+    if "messaging.getMessagesForThread" in call.data["uri"]:
+        t = TRAADE[int(re.search(r"threadId=(\d+)", call.data["uri"]).group(1))]
+        if t.get("kode"):
+            return {"status": {"code": t["kode"]}, "data": None}
+        return {"status": {"code": 0}, "data": {"subject": t["emne"], "messages": t["beskeder"]}}
     if "presence." in call.data["uri"]:
         return {"status": {"code": 10}, "data": None}
     return {"data": {"posts": list(POSTER)}}
@@ -63,6 +102,13 @@ async def falsk_find(hass, navn, kommune):
 
 async def falsk_ai(call):
     KALD["ai"].append(call.data)
+    if v := call.data.get("attachments"):  # som HA: billederne hentes fra mediekilden, mens kaldet kører
+        kilde = await sys.modules["custom_components.phome_aula.media_source"].async_get_media_source(call.hass)
+        for x in v:
+            i = await kilde.async_get_media_image(types.SimpleNamespace(identifier=x["media_content_id"].rsplit("/", 1)[1]))
+            KALD["set"].append((i.mime_type, i.content))
+        if AI.get("billedfejl"):
+            raise RuntimeError("modellen kan ikke se billeder")
     if AI["fejl"]:
         raise RuntimeError("AI nede")
     svar = AI["resume"] if call.data["task_name"] in ("Aula dagens resumé", "Aula ugens overblik") else AI["besked"]
@@ -142,6 +188,159 @@ async def ny_besked(hass, emne, afsender, tekst):
 def nulstil():
     for v in KALD.values():
         v.clear()
+
+
+async def filer_og_traade(hass, a):
+    """Alle nye beskeder (ikke kun sensorens ene) og vedhæftede filer."""
+    gem, K, jpg = dict(AI), type(a), b"\xff\xd8\xff" + b"x" * 50
+    mod = sys.modules["custom_components.phome_aula.filer"]
+    org = mod._hent
+    sensor, foer = hass.states.get("binary_sensor.aula_aulamessage"), {k: list(a.t[k]) for k in ("fps", "beskeder")}
+
+    async def falsk_hent(h, url):
+        KALD["set"].append(url)
+        if FILER[url] is None:
+            raise ValueError("HTTP 403")
+        return FILER[url]
+    mod._hent = falsk_hent
+    minut = lambda n: NU[0] + timedelta(minutes=n)  # noqa: E731
+    AI["besked"] = lambda ins: {"relevant": "nej" if "Glemt hue" in ins else "ja", "haster": "nej", "resume": "Resumé.", "handling": "", "events_json": "[]", "kort": ""}
+    nulstil()
+    emner = lambda: [b["emne"] for b in a.t["beskeder"]]  # noqa: E731
+    # to nye på én gang, en gammel ulæst, en egen, en slettet og en systembesked: kun de nye behandles, ældste først
+    TRAADE.update({1: {"emne": "Fra i maj", "beskeder": [bsk("gammel", NU[0] - timedelta(days=200))]},
+                   2: {"emne": "Skovtur", "beskeder": [bsk("", minut(3), type_="RecipientsRemoved"), bsk("slettet", minut(2), slettet="2026"),
+                                                       bsk("Husk madpakke", minut(1)), bsk("før installationen", NU[0] - timedelta(hours=5))]},
+                   3: {"emne": "Juleklip", "beskeder": [bsk("Tak", minut(5), afsender="Anne Test Jensen"), bsk("Husk saks", minut(4))]},
+                   4: {"emne": "Læst i Aula", "laest": True, "beskeder": [bsk("Fri fredag", minut(6))]},
+                   5: {"emne": "Privat", "kode": 403, "beskeder": [bsk("x", minut(7))]}})
+    assert a._traad_ny and a.t["traad_fra"] == "2026-12-14T08:00:00+00:00", a.t["traad_fra"]  # indtil _efter_start bruges sensorens besked
+    a._traad_ny = False
+    await ny_besked(hass, "Juleklip", "Pædagog A", "Husk saks")  # sensoren viser kun den ene
+    assert emner()[:4] == ["Følsom besked", "Læst i Aula", "Juleklip", "Skovtur"], emner()
+    assert len(KALD["ai"]) == 3 and "Fra i maj" not in emner(), len(KALD["ai"])  # den følsomme går ikke til AI'en
+    titler = [n[1:3] for n in KALD["notify"] if n[0] == "mobile_app_a"]
+    assert len(titler) == 3 and "MitID" in titler[2][1], titler  # allerede læst i Aula: i panelet, men ingen besked på telefonen
+    assert a.t["beskeder"][0]["tid"].startswith("2026-12-14T09:07"), a.t["beskeder"][0]  # beskedens egen tid
+    assert all(u.startswith("?method=messaging.get") for u in KALD["api"]) and not any("threadId=1&" in u for u in KALD["api"]), KALD["api"]
+    # igen: kun trådlisten hentes, intet gentages
+    nulstil()
+    assert await a.hent_beskeder() and len(KALD["api"]) == 1 and not KALD["ai"] and not KALD["notify"], KALD
+    # Aula svarer ikke på tråden: prøves igen næste gang
+    TRAADE[6] = {"emne": "Nede", "kode": 500, "beskeder": [bsk("Vigtigt", minut(8))]}
+    await a.hent_beskeder()
+    assert "Nede" not in emner()
+    del TRAADE[6]["kode"]
+    await a.hent_beskeder()
+    assert emner()[0] == "Nede" and len(KALD["ai"]) == 1
+
+    # filer: fra som standard – intet hentes, men navnet står i panelet og i prompten
+    nulstil()
+    pdf = lav_pdf("Kære forældre\nVi holder julefest fredag den 18. december kl. 15.\nMedbring en lille gave \\(maks 30 kr.\\).")
+    TRAADE[7] = {"emne": "Invitation", "beskeder": [bsk("Se vedhæftede", minut(9), filer=[fil("julefest.pdf", pdf), fil("seddel.jpg", jpg, True)])]}
+    await a.hent_beskeder()
+    ins = KALD["ai"][0]["instructions"]
+    assert not KALD["set"] and "attachments" not in KALD["ai"][0] and "du ikke kan se: <<<AULA julefest.pdf, seddel.jpg AULA>>>" in ins, ins
+    assert a.t["beskeder"][0]["filer"] == [{"navn": "julefest.pdf", "tekst": ""}, {"navn": "seddel.jpg", "tekst": ""}]
+    # PDF til: teksten til AI'en og panelet, aldrig adressen; billedet røres ikke
+    nulstil()
+    pdf_p, bil_p = K.laes_pdf, K.laes_billeder
+    K.laes_pdf = property(lambda s: True)
+    TRAADE[7]["beskeder"].insert(0, bsk("Se vedhæftede igen", minut(10), filer=[fil("julefest.pdf", pdf), fil("seddel.jpg", jpg, True)]))
+    await a.hent_beskeder()
+    ins = KALD["ai"][0]["instructions"]
+    assert "julefest fredag den 18. december" in ins and "Medbring en lille gave (maks 30 kr.)." in ins and "du ikke kan se: <<<AULA seddel.jpg" in ins, ins
+    assert len(KALD["set"]) == 1 and "julefest fredag" in a.t["beskeder"][0]["filer"][0]["tekst"]
+    assert "HEMMELIG" not in json.dumps(a.t) + json.dumps(panel(hass), default=str) and "HEMMELIG" not in ins
+    # billeder til: kun når AI'en kan tage imod dem; en scannet PDF (uden tekst) følger med som fil
+    K.laes_billeder = property(lambda s: True)
+    for kan, antal in ((False, 0), (True, 2)):
+        nulstil()
+        hass.states.async_set("ai_task.test", "unknown", {"supported_features": 3 if kan else 1})
+        TRAADE[7]["beskeder"].insert(0, bsk(f"Seddel {kan}", minut(12 + kan), filer=[fil("scan.pdf", lav_pdf("")), fil("seddel.jpg", jpg, True)]))
+        await a.hent_beskeder()
+        assert len(KALD["ai"][0].get("attachments", [])) == antal, KALD["ai"]
+        assert ("Beskedens billeder" in KALD["ai"][0]["instructions"]) is kan and ("ikke kan se" in KALD["ai"][0]["instructions"]) is not kan
+    assert [x[0] for x in KALD["set"] if isinstance(x, tuple)] == ["application/pdf", "image/jpeg"] and not hass.data["phome_aula_billeder"]  # væk igen
+    # AI'en kan alligevel ikke: beskeden læses uden billedet – og en fil, der ikke kan hentes, stopper intet
+    nulstil()
+    AI["billedfejl"] = True
+    TRAADE[7]["beskeder"].insert(0, bsk("Seddel igen", minut(14), filer=[fil("væk.jpg", None, True), fil("seddel.jpg", jpg, True)]))
+    await a.hent_beskeder()
+    assert len(KALD["ai"]) == 2 and "attachments" not in KALD["ai"][1] and a.t["beskeder"][0]["resume"] == "Resumé." and not hass.data["phome_aula_billeder"]
+    # kun en fil, ingen tekst: to ens er to beskeder; uden AI nævnes filen på telefonen
+    AI["fejl"] = AI["billedfejl"] = True
+    nulstil()
+    for n in (15, 16):
+        TRAADE[7]["beskeder"].insert(0, bsk("", minut(n), filer=[fil("plan.docx", b"x")]))
+        await a.hent_beskeder()
+    assert [n[2] for n in KALD["notify"][::2]] == ["Invitation: Vedhæftet: plan.docx"] * 2 and emner()[:2] == ["Invitation"] * 2, KALD["notify"]
+    AI["fejl"] = AI["billedfejl"] = False
+    # fødselsdage fravalgt: en PDF-invitation til en fødselsdag går ikke til AI'en, men kan læses i panelet
+    nulstil()
+    a.har = lambda f: f != "foedselsdage" and K.har(a, f)
+    TRAADE[7]["beskeder"].insert(0, bsk("Til klassen", minut(17), filer=[fil("inv.pdf", lav_pdf("Kom til fødselsdag på Testvej 1 lørdag"))]))
+    await a.hent_beskeder()
+    del a.har
+    assert "Testvej" not in KALD["ai"][0]["instructions"] and "Testvej" in a.t["beskeder"][0]["filer"][0]["tekst"]
+    # Skjul navne: billeder sendes aldrig, og navne i PDF'en skjules
+    K.laes_billeder, skjul = bil_p, K.skjul_navne
+    K.skjul_navne = property(lambda s: True)
+    K.o, o = property(lambda s: o.fget(s) | {"laes_billeder": True}), K.o
+    assert not a.laes_billeder
+    nulstil()
+    TRAADE[7]["beskeder"].insert(0, bsk("Se her", minut(18), filer=[fil("hold.pdf", lav_pdf("Ida skal med onsdag, ring 12345678 til os")), fil("s.jpg", jpg, True)]))
+    await a.hent_beskeder()
+    ins = KALD["ai"][0]["instructions"]
+    assert "attachments" not in KALD["ai"][0] and "Ida skal" not in ins and "12345678" not in ins and "skal med onsdag" in ins, ins
+    K.skjul_navne = skjul
+    assert a.laes_billeder
+    K.o = o
+    assert not a.laes_billeder  # standard: fra
+    # opslag: PDF'en læses, men adressen kommer aldrig i panelets data – og billeder på opslag sendes aldrig
+    K.laes_billeder = property(lambda s: True)
+    nulstil()
+    POSTER.insert(0, post(88, "Forældremøde", "", NU[0]) | {"attachments": [fil("moede.pdf", lav_pdf("Forældremøde tirsdag den 5. januar kl. 17")), fil("a.jpg", jpg, True)]})
+    await a.hent_opslag()
+    assert len(KALD["ai"]) == 1 and "tirsdag den 5. januar" in KALD["ai"][0]["instructions"] and "attachments" not in KALD["ai"][0], KALD["ai"]
+    assert "HEMMELIG" not in json.dumps(panel(hass), default=str) and a.v["opslag"][0]["billeder"] == 1
+    POSTER.pop(0)
+    K.laes_pdf, K.laes_billeder, mod._hent = pdf_p, bil_p, org
+
+    # selve hentningen: kun 200, ingen omdirigering, loft på størrelsen; en ødelagt PDF er en fejl, ikke en hængende HA
+    from aiohttp import ClientSession, web
+    app = web.Application()
+    app.router.add_get("/ok", lambda q: web.Response(body=b"abc"))
+    app.router.add_get("/videre", lambda q: web.HTTPFound("/ok"))
+    app.router.add_get("/stor", lambda q: web.Response(body=b"x" * 3000))
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "127.0.0.1", 0)
+    await site.start()
+    basis = f"http://127.0.0.1:{site._server.sockets[0].getsockname()[1]}"
+    ses, mod.async_get_clientsession = ClientSession(), lambda h: ses
+    assert await mod._hent(hass, basis + "/ok") == b"abc"
+    loft, mod.MAKS_BYTES = mod.MAKS_BYTES, 2000
+    for sti in ("/videre", "/stor", "/findes-ikke"):
+        try:
+            await mod._hent(hass, basis + sti)
+            raise AssertionError(sti)
+        except ValueError:
+            pass
+    mod.MAKS_BYTES = loft
+    await ses.close()
+    await runner.cleanup()
+    ud, bil = await mod.laes(hass, [{"navn": "x.pdf", "slags": "pdf", "url": ""}], True, True)
+    assert ud == [{"navn": "x.pdf", "tekst": ""}] and bil == []
+    TRAADE.clear()
+    FILER.clear()
+    a.t.update(foer)
+    hass.states.async_set(sensor.entity_id, sensor.state, sensor.attributes)
+    await vent(hass)
+    AI.clear()
+    AI.update(gem)
+    KAL["calendar.familie"][:] = [e for e in KAL["calendar.familie"] if "Resumé" not in e["summary"]]
+    nulstil()
 
 
 async def main():
@@ -316,6 +515,8 @@ async def main():
     AI["besked"] = AI["besked"] | {"relevant": "ja", "events_json": foer}
     svar = await hass.services.async_call("phome_aula", "proev_besked", {"tekst": "Tur i morgen"}, blocking=True, return_response=True)
     assert svar["relevant"] and svar["events"][0]["titel"] == "Skovtur" and not KALD["opret"] and not KALD["notify"], svar
+
+    await filer_og_traade(hass, a)
 
     # --- opslag: første kørsel kun dagens; derefter kun nye; dagbog uden handling → ingen besked ---
     nulstil()

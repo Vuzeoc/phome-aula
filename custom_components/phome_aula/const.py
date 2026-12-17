@@ -26,6 +26,8 @@ CONF_IKONER = "ikoner"  # barn-id → emoji i panelet ("" = forbogstavet). Mangl
 TEMAER = ("taskehuset", "solnedgang", "hav")  # panelets farvetemaer; første er standard
 CONF_SKJUL = "skjul_navne"  # valgfri (standard fra): kendte navne og numre erstattes med pladsholdere, før teksten går til AI'en
 CONF_KORTE = "korte_beskeder"  # standard til: telefonens besked afkortes til låseskærmen (haster-beskeder aldrig) – hele teksten står i panelet
+CONF_PDF = "laes_pdf"  # valgfri (standard fra): teksten i vedhæftede PDF-filer læses her i HA og går med til AI'en
+CONF_BILLEDER = "laes_billeder"  # valgfri (standard fra): vedhæftede billeder i beskeder sendes til AI'en (aldrig sammen med Skjul navne)
 CONF_KILDER = "kilder"  # skolens system: "aula" og/eller "intra" (ForældreIntra, eksperimentel). Mangler: kun Aula (ældre opsætninger)
 KILDER = ("aula", "intra")
 CONF_INTRA = "intra"  # {skole: <skole>.m.skoleintra.dk, brugernavn, adgangskode}

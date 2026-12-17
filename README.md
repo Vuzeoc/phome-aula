@@ -31,7 +31,11 @@ Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal
   på beskeden åbner panelet, hvor den står i fuld længde. Kan slås fra.
 - **Læs beskederne uden at åbne Aula** – panelet viser de vigtige beskeder fra de sidste 14 dage (højst 30): AI'ens korte udgave, og hele
   den oprindelige tekst at folde ud. Det, AI'en finder ligegyldigt, giver ingen besked og ligger bag en lukket linje i bunden.
-  Vedhæftede filer og billeder vises ikke.
+  Kommer der flere beskeder på én gang, kommer de alle med. Beskeder, I selv nåede at læse i Aula først, vises også, men giver ingen besked.
+- **Vedhæftede filer (valgfrit, standard fra)** – mange invitationer og ugeplaner kommer som fil. *Læs vedhæftede PDF-filer* læser teksten
+  i jeres egen Home Assistant, viser den i panelet og lader AI'en bruge den. *Læs vedhæftede billeder* sender billeder i beskeder og
+  scannede PDF-filer til AI'en, som læser teksten i dem. Der skal ikke installeres andet. Selve billederne vises ikke i panelet, og
+  Word-filer og links læses ikke – de står med navn.
 - **Aktiviteter i kalenderen** – ture, lukkedage, møder m.m. med dato skrives i den kalender, I vælger, med "Medbring: …". Står
   aftalen der allerede samme dag, oprettes den ikke igen.
 - **Opslag fra institutionen** – hentes hvert 20. minut kl. 6–20. Dagbogsopslag uden noget at gøre giver ingen besked; de kommer i
@@ -143,7 +147,7 @@ Bruger I kun ForældreIntra, er den ikke nødvendig.
 
 ## Børnedata og privatliv
 
-Vælger I en AI i skyen (fx Google Gemini eller OpenAI), får den teksten fra beskeder og opslag – ikke billeder. Teksten kan også
+Vælger I en AI i skyen (fx Google Gemini eller OpenAI), får den teksten fra beskeder og opslag – kun billeder, hvis I selv slår det til. Teksten kan også
 nævne andre børn. Vil I ikke sende teksterne til en AI-tjeneste, så vælg en lokal model (fx Ollama) eller ingen AI. Uden AI får I
 stadig korte beskeder om nye Aula-beskeder, ferie og helligdage, og panelet viser komme/gå.
 
@@ -153,18 +157,26 @@ pladsholdere, og CPR-numre fjernes, før teksten sendes. Navnene sættes tilbage
 anonymisering: ukendte navne (fx vikarer og børn i andre klasser), stue og institution sendes stadig, og resuméerne kan blive lidt
 mindre præcise. Idéen kommer fra DKAnord.
 
+To valg er slået fra, til I selv slår dem til:
+
+- **Læs vedhæftede PDF-filer:** PDF'en hentes fra Aula og læses i jeres egen Home Assistant. Kun teksten går til AI'en, på samme måde som
+  beskedens tekst (også med Skjul navne). Filen gemmes ikke.
+- **Læs vedhæftede billeder:** billeder i beskeder (højst 4) og scannede PDF-filer sendes til AI'en. Det gælder også almindelige fotos,
+  hvor andre børn kan være med, og tekst om fødselsdage inde i et billede. Vælger I en AI i skyen, så tænk over det, før I slår det til.
+  Billeder i opslag sendes aldrig. Med Skjul navne slået til sendes ingen billeder, for navne i et billede kan ikke skjules.
+
 PHome Aula gemmer kun lidt, og kun lokalt i Home Assistant: det, panelet viser (seneste resumé, ugens overblik og de seneste
-beskeder – højst 40 og højst 14 dage, med hele teksten), og hvad der allerede er behandlet eller sendt (id'er og tidspunkter).
+beskeder – højst 40 og højst 14 dage, med hele teksten, også fra PDF-filer), og hvad der allerede er behandlet eller sendt (id'er og tidspunkter).
 
 - **Hvad AI'en får:** børnenes fornavne, institution og stue, beskedernes og opslagenes tekst med afsenderens navn og – med
-  Skole – ugeplan, opgaver og huskeliste. PHome Aula tilføjer aldrig selv børnenes efternavne, CPR, billeder, komme/gå-tider eller
+  Skole – ugeplan, opgaver og huskeliste. PHome Aula tilføjer aldrig selv børnenes efternavne, CPR, komme/gå-tider eller
   position. Skjult tekst i beskeder sendes ikke. Er fødselsdage slået fra, sendes en besked eller et opslag om en fødselsdag ikke
   enkeltvis til AI'en (dagens resumé får stadig alle dagens opslag).
 - **AI'en kan ikke styre jeres hjem:** teksten fra Aula markeres som data, AI'ens svar renses for links, og en samtaleagent,
   der må styre Home Assistant, kan ikke vælges. Bedst er en AI Task, som slet ikke kan styre noget.
 - **Fejlrapport:** under Indstillinger → Enheder & tjenester → PHome Aula → ⋮ → Download diagnostik får I en fil uden navne,
   beskeder og steder.
-- **Kun læsning i Aula:** PHome Aula læser fra Aula og ændrer aldrig noget dér – ingen svar på ferieanmodninger, ingen sygemelding,
+- **Kun læsning i Aula:** PHome Aula læser fra Aula og ændrer aldrig noget dér – beskeder bliver ikke markeret som læst, ingen svar på ferieanmodninger, ingen sygemelding,
   ingen ændrede komme/gå-tider.
 - **OpenStreetMap:** ved opsætningen af afhentningsvagten sendes kun institutionens navn og kommune til OpenStreetMap (Nominatim) –
   aldrig børnenes navne eller jeres position. Telefonernes placering bruges kun lokalt.
@@ -224,9 +236,10 @@ vælger I **Aula**, **ForældreIntra** eller **begge**.
 
 ## Begrænsninger
 
-- **Aula-beskeder:** Aula-integrationen viser kun den **seneste ulæste** besked og henter hvert 5. minut. Læser I beskeden i
-  Aula-appen først, eller kommer to beskeder inden for 5 minutter, kan en besked blive overset. (ForældreIntra har ikke den
-  begrænsning – dér hentes de nye beskeder, højst 5 samtaler ad gangen.)
+- **Aula-beskeder:** Aula-integrationen opdager nye beskeder hvert 5. minut. Derudover kigger PHome Aula selv hvert 20. minut kl. 6–20,
+  så beskeder, I læste i Aula først, også kommer med. Beskeder, der er mere end 3 dage gamle, behandles ikke (fx hvis Home Assistant
+  har været slukket). Følsomme beskeder kræver MitID og kan kun læses i Aula.
+- **Vedhæftede filer:** kun PDF (højst 3 pr. besked og 10 sider pr. fil) og billeder (højst 4). AI'en kan læse forkert – især håndskrift.
 - **Kalendere:** nogle kalendere (fx iCloud via CalDAV) lader ikke Home Assistant slette aftaler. Ret fejl i kalender-appen.
 - **Kun prøvet i lille skala:** udvikleren har ét børnehavebarn i Aula. Flere børn, skolefunktionerne (ugeplan, lektier,
   huskeliste, skolemad), lukkedage og afhentningsadvarslen fra Aula ("gik med") er bygget efter Aulas data og prøvet med

@@ -76,6 +76,21 @@ for raa, dato in (("/Date(1797465600000)/", "2026-12-17"), ("/Date(1797462000000
 assert tolk.afkort("Husk madpakke, og regntøj", 16) == "Husk madpakke…" and tolk.afkort("a" * 20, 10) == "a" * 9 + "…"
 assert tolk.mobil("", "Tur. " * 80, ["Skovtur"] * 20, False).count("…") == 2 and len(tolk.mobil("", "Tur. " * 80, ["Skovtur"] * 20, False)) <= 170
 assert tolk.mobil("kort", "Lang", ["Tur"], True) == "Lang I kalenderen: Tur." and tolk.mobil("kort", "Lang", ["Tur"], False) == "kort 📅 Tur"
+# filer: kun https hos aula.dk – alt andet får ingen adresse og hentes aldrig
+for u, ok in (("https://media-prod.aula.dk/a.pdf?x=1", True), ("http://media-prod.aula.dk/a.pdf", False), ("https://aula.dk.ond.dk/a.pdf", False),
+              ("https://ondaula.dk/a", False), ("https://media-prod.aula.dk@ond.dk/a", False), ("https://x@media-prod.aula.dk/a", False),
+              ("https://media-prod.aula.dk:8443/a", False), ("file:///etc/passwd", False), ("https://[", False), (None, False)):
+    assert tolk.aula_url(u) is ok, u
+_u = "https://media-prod.aula.dk/1"
+assert [(f["navn"], f["slags"], bool(f["url"])) for f in tolk.filer([
+    {"name": "a.PDF", "file": {"url": _u}, "media": None}, {"name": "b.jpeg", "file": None, "media": {"mediaType": "image", "file": {"url": _u}}},
+    {"name": "c.mp4", "media": {"mediaType": "video", "file": {"url": _u}}}, {"name": "d.docx", "file": {"url": _u}}, {"name": "Link", "link": {"url": "x"}},
+    {"file": {"name": "e.png", "url": "https://ond.dk/e"}}, "skrald", None])] == [
+    ("a.PDF", "pdf", True), ("b.jpeg", "billede", True), ("c.mp4", "andet", True), ("d.docx", "andet", True), ("Link", "andet", False), ("e.png", "billede", False)]
+assert tolk.filer(None) == [] and tolk.traade({"status": {"code": 5}, "data": None}) is None and tolk.traad_beskeder({"data": {}}) is None
+assert tolk.traade({"data": {"threads": [{"id": 1, "latestMessage": {"sendDateTime": "2026-12-14T10:00:00+01:00"}}, {"id": 2, "latestMessage": None}, "x"]}}) == [
+    {"id": "1", "tid": "2026-12-14T09:00:00+00:00", "laest": False}]
+
 # panelets beskeder: nyeste først, højst 30 og 14 dage; samme besked igen står kun én gang
 _nu = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
 bs = []

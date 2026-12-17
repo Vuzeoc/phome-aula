@@ -302,7 +302,9 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
     const brev = (b) => { const t = `<p style="font-size:13.5px;white-space:pre-line;overflow-wrap:anywhere">${fmt(b.tekst)}</p>`, hel = !b.resume;
       return `<div class="op"><div class="raek"><b>${esc(b.emne || "Besked")}</b>${b.haster ? `<span class="chip adv">Haster</span>` : b.ulaest ? `<span class="chip">Ulæst i Aula</span>` : ""}</div>
       <div class="mut" style="font-size:12px">${esc(opslagTid(b.tid, nu))} · ${esc(b.afsender)}${b.kilde === "Aula" ? "" : " · " + esc(b.kilde)}</div>${b.resume ? `<p>${esc(b.resume)}</p>` : ""}${(b.kalender || []).length
-        ? `<p class="mut" style="font-size:12.5px">I kalenderen: ${esc(b.kalender.join(", "))}</p>` : ""}${!b.tekst ? "" : hel ? t : `<details${aaben("b" + b.id)}><summary>Læs hele beskeden</summary>${t}</details>`}</div>`; };
+        ? `<p class="mut" style="font-size:12.5px">I kalenderen: ${esc(b.kalender.join(", "))}</p>` : ""}${!b.tekst ? "" : hel ? t : `<details${aaben("b" + b.id)}><summary>Læs hele beskeden</summary>${t}</details>`}${(b.filer || []).map((f, i) => (f.tekst
+        ? `<details${aaben("f" + i + b.id)}><summary>Læs filen ${esc(f.navn)}</summary><p style="font-size:13.5px;white-space:pre-line;overflow-wrap:anywhere">${esc(f.tekst)}</p></details>`
+        : `<p class="mut" style="font-size:12.5px;overflow-wrap:anywhere">Vedhæftet: ${esc(f.navn)}</p>`)).join("")}</div>`; };
     const alle = a.beskeder || [], bs = alle.filter((b) => !b.uvigtig), fra_ = alle.filter((b) => b.uvigtig);
     const fold = (id, navn, l) => (l.length ? `<details style="margin-top:8px"${aaben(id)}><summary class="mut">${l.length} ${navn}</summary>${l.map(brev).join("")}</details>` : "");
     if (alle.length) h += `<div class="kort a2">${hoved(ikon("klokke"), "Beskeder")}${bs.slice(0, 3).map(brev).join("") || `<p class="mut">Ingen vigtige beskeder</p>`}${fold("aeldre", "ældre", bs.slice(3))}${fold("uvigtige", "sorteret fra som ikke vigtige", fra_)}</div>`;
