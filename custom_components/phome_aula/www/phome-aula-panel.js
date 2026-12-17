@@ -14,9 +14,10 @@ const min = (v) => { if (!v) return null; const p = String(v).split(":"); return
 const ORD = [[/svøm/i, "svømmetøj og håndklæde"], [/gymnast|idræt|sport/i, "idrætstøj"], [/tur|udflugt|skov/i, "tøj efter vejret"], [/madpakke/i, "madpakke"]];
 function pak(aftaler, dato) {
   const r = [];
-  // aftaler fra skemaet sidst: står tingen også i en besked, er den bekræftet. "Natur/teknologi" og "kultur" er ikke ture
+  // aftaler fra skemaet sidst: står tingen også i en besked, er den bekræftet. "Natur/teknologi" er ikke en tur,
+  // og i skemaet står læreren efter sidste komma ("Dansk, Laura Skovgaard" er ikke en skovtur)
   for (const e of aftaler.filter((x) => x.dato === dato).sort((x, y) => !!x.skema - !!y.skema)) {
-    const navn = e.navn.replace(/natur|kultur|litteratur|struktur/gi, "");
+    const navn = (e.skema ? e.navn.replace(/,[^,]*$/, "") : e.navn).replace(/natur|kultur|litteratur|struktur|transport/gi, "");
     if (e.medbring) r.push(e.medbring);
     for (const [re, ting] of ORD) {
       const f = ting.split(" ")[0].toLowerCase();
@@ -296,9 +297,15 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
 
     if (a.besked) h += `<div class="kort adv">${hoved(ikon("brev", " puls"), "Ulæst besked i Aula")}<div style="font-size:16px;font-weight:700">${esc(a.besked.emne || "Besked")}</div>
       <div class="mut" style="font-size:12.5px">${esc(a.besked.afsender)}</div><p>${esc(a.besked.tekst)}</p></div>`;
-    const sn = a.seneste || {};
-    if (sn.resume && (nu - new Date(sn.tid)) < 3 * 864e5) h += `<div class="kort a2">${hoved(ikon("klokke"), "Seneste vigtige besked", esc(opslagTid(sn.tid, nu)))}
-      <div style="font-weight:700">${esc(sn.emne || "")}</div><div class="mut" style="font-size:12.5px">${esc(sn.afsender)}</div><p>${esc(sn.resume)}</p></div>`;
+    // Beskeder: de 3 nyeste vigtige, resten foldes ud. Det, AI'en fandt ligegyldigt, står kun bag en lukket linje. Med AI-tekst foldes den oprindelige besked ud; uden vises den direkte
+    const aaben = (id) => ` data-aaben="${esc(id)}"${(this._aabne || new Set()).has(id) ? " open" : ""}`;
+    const brev = (b) => { const t = `<p style="font-size:13.5px;white-space:pre-line;overflow-wrap:anywhere">${fmt(b.tekst)}</p>`, hel = !b.resume;
+      return `<div class="op"><div class="raek"><b>${esc(b.emne || "Besked")}</b>${b.haster ? `<span class="chip adv">Haster</span>` : b.ulaest ? `<span class="chip">Ulæst i Aula</span>` : ""}</div>
+      <div class="mut" style="font-size:12px">${esc(opslagTid(b.tid, nu))} · ${esc(b.afsender)}${b.kilde === "Aula" ? "" : " · " + esc(b.kilde)}</div>${b.resume ? `<p>${esc(b.resume)}</p>` : ""}${(b.kalender || []).length
+        ? `<p class="mut" style="font-size:12.5px">I kalenderen: ${esc(b.kalender.join(", "))}</p>` : ""}${!b.tekst ? "" : hel ? t : `<details${aaben("b" + b.id)}><summary>Læs hele beskeden</summary>${t}</details>`}</div>`; };
+    const alle = a.beskeder || [], bs = alle.filter((b) => !b.uvigtig), fra_ = alle.filter((b) => b.uvigtig);
+    const fold = (id, navn, l) => (l.length ? `<details style="margin-top:8px"${aaben(id)}><summary class="mut">${l.length} ${navn}</summary>${l.map(brev).join("")}</details>` : "");
+    if (alle.length) h += `<div class="kort a2">${hoved(ikon("klokke"), "Beskeder")}${bs.slice(0, 3).map(brev).join("") || `<p class="mut">Ingen vigtige beskeder</p>`}${fold("aeldre", "ældre", bs.slice(3))}${fold("uvigtige", "sorteret fra som ikke vigtige", fra_)}</div>`;
 
     const fra = this._uge || 0;  // pilene: denne uge, næste uge, om 2 uger (aftalerne hentes 21 dage frem)
     const linje = (e) => `<div class="a${e.medbring ? " m" : ""}">${e.medbring ? svg("taske") + " " : ""}${flere && e.barn ? barn(e.barn) + " " : ""}${e.tid === "Hele dagen" ? "" : esc(e.tid) + " "}${esc(e.navn)}</div>`;
@@ -316,7 +323,7 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
       <div class="lille">${esc(d.navn)}</div><div class="n">${d.dag}</div>${fri}${tid.map((x) =>
         `<div class="a mut">${flere ? barn(x[0]) + " " : ""}<span class="tid">${esc(x[1])}</span></div>`).join("")}${d.aftaler.length
         ? d.aftaler.slice(0, 3).map(linje).join("") + (d.aftaler.length > 3
-          ? `<details class="a" data-dag="${dato}"${(this._aabne || new Set()).has(dato) ? " open" : ""}><summary>+${d.aftaler.length - 3} mere</summary>${d.aftaler.slice(3).map(linje).join("")}</details>` : "")
+          ? `<details class="a"${aaben(dato)}><summary>+${d.aftaler.length - 3} mere</summary>${d.aftaler.slice(3).map(linje).join("")}</details>` : "")
         : fri || tid.length ? "" : `<div class="a mut">ingen aftaler</div>`}</div>`; }).join("")}</div></div>`;
 
     const fe = a.ferie || [], lu = a.lukket || [];
@@ -355,8 +362,8 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
     this.shadowRoot.querySelectorAll(".ny .kort").forEach((k, i) => { k.style.animationDelay = i * 45 + "ms"; });
     const k = this.shadowRoot.querySelector("#resume");
     if (k) k.addEventListener("click", () => this.resume());
-    this.shadowRoot.querySelectorAll("details[data-dag]").forEach((d) => d.addEventListener("toggle", () => {  // forbliver åben, når panelet tegnes igen
-      this._aabne = this._aabne || new Set(); this._aabne[d.open ? "add" : "delete"](d.dataset.dag); }));
+    this.shadowRoot.querySelectorAll("details[data-aaben]").forEach((d) => d.addEventListener("toggle", () => {  // forbliver åben, når panelet tegnes igen
+      this._aabne = this._aabne || new Set(); this._aabne[d.open ? "add" : "delete"](d.dataset.aaben); }));
     this.shadowRoot.querySelectorAll(".pil").forEach((b) => b.addEventListener("click", () => {
       this._uge = Math.max(0, Math.min(14, (this._uge || 0) + +b.dataset.uge)); this._skift = true; this.tegn();
       const ny = this.shadowRoot.querySelector(`.pil[data-uge="${b.dataset.uge}"]`); if (ny && !ny.disabled) ny.focus(); }));

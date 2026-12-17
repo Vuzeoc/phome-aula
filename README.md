@@ -27,8 +27,11 @@ Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal
 
 - **Beskeder læst for jer** – en ny besked fra Aula (eller ForældreIntra) læses af den AI, I vælger. Er den relevant, får I et kort resumé og hvad I skal gøre
   ("Pak madpakke og drikkedunk"). Haster den (i dag/i morgen), får I en tidsfølsom besked.
-- **Korte beskeder på telefonen** – beskederne afkortes, så det vigtigste kan ses på låseskærmen. Haster-beskeder afkortes aldrig. Den
-  seneste besked, dagens resumé og ugens overblik står i fuld længde i panelet, og et tryk på beskeden åbner det. Kan slås fra.
+- **Korte beskeder på telefonen** – beskederne afkortes, så det vigtigste kan ses på låseskærmen. Haster-beskeder afkortes aldrig. Et tryk
+  på beskeden åbner panelet, hvor den står i fuld længde. Kan slås fra.
+- **Læs beskederne uden at åbne Aula** – panelet viser de vigtige beskeder fra de sidste 14 dage (højst 30): AI'ens korte udgave, og hele
+  den oprindelige tekst at folde ud. Det, AI'en finder ligegyldigt, giver ingen besked og ligger bag en lukket linje i bunden.
+  Vedhæftede filer og billeder vises ikke.
 - **Aktiviteter i kalenderen** – ture, lukkedage, møder m.m. med dato skrives i den kalender, I vælger, med "Medbring: …". Står
   aftalen der allerede samme dag, oprettes den ikke igen.
 - **Opslag fra institutionen** – hentes hvert 20. minut kl. 6–20. Dagbogsopslag uden noget at gøre giver ingen besked; de kommer i
@@ -150,8 +153,8 @@ pladsholdere, og CPR-numre fjernes, før teksten sendes. Navnene sættes tilbage
 anonymisering: ukendte navne (fx vikarer og børn i andre klasser), stue og institution sendes stadig, og resuméerne kan blive lidt
 mindre præcise. Idéen kommer fra DKAnord.
 
-PHome Aula gemmer kun lidt, og kun lokalt i Home Assistant: det, panelet viser (seneste resumé, ugens overblik og seneste
-vigtige besked), og hvad der allerede er behandlet eller sendt (id'er og tidspunkter – ikke teksten).
+PHome Aula gemmer kun lidt, og kun lokalt i Home Assistant: det, panelet viser (seneste resumé, ugens overblik og de seneste
+beskeder – højst 40 og højst 14 dage, med hele teksten), og hvad der allerede er behandlet eller sendt (id'er og tidspunkter).
 
 - **Hvad AI'en får:** børnenes fornavne, institution og stue, beskedernes og opslagenes tekst med afsenderens navn og – med
   Skole – ugeplan, opgaver og huskeliste. PHome Aula tilføjer aldrig selv børnenes efternavne, CPR, billeder, komme/gå-tider eller
@@ -196,7 +199,7 @@ vælger I **Aula**, **ForældreIntra** eller **begge**.
   kalenderen og **Skjul navne** (hvis slået til). Uden AI: kort besked med afsender og første linjer.
 - **Det virker ikke (endnu):** ugeplan, lektier og ugens overblik, opslag, dagens resumé, komme/gå, afhentningsvagt, ferie og
   lukkedage, helligdagsbeskeder og kopiering af kalendere – de kræver Aula.
-- **Panelet:** for ForældreIntra-børn vises seneste vigtige besked, pak tasken og ugens aftaler fra den kalender, I har valgt –
+- **Panelet:** for ForældreIntra-børn vises beskederne, pak tasken og ugens aftaler fra den kalender, I har valgt –
   ingen ulæst besked og ingen status.
 - **Login:** skolens adresse (fx `minskole` for minskole.m.skoleintra.dk), brugernavn og adgangskode. UNI-Login og MitID virker ikke.
   Adgangskoden gemmes i Home Assistant og sendes kun til skolens egen ForældreIntra-adresse.

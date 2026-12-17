@@ -200,7 +200,11 @@ async def main():
     assert [n[0] for n in KALD["notify"]] == ["mobile_app_a", "mobile_app_b"]
     t, m, d = KALD["notify"][0][1:]
     assert t == "Aula · Pædagog A · HASTER" and m == "Skovtur i morgen. Pak madpakke I kalenderen: Skovtur." and d["priority"] == "high", (t, m, d)
-    assert a.t["seneste"]["resume"] == m and d["url"] == d["clickAction"] == "/phome-aula"  # hele teksten i panelet; tryk åbner det
+    assert a.t["beskeder"][0]["resume"] == "Skovtur i morgen. Pak madpakke" and d["url"] == d["clickAction"] == "/phome-aula"  # hele teksten i panelet; tryk åbner det
+    b = a.t["beskeder"][0]
+    assert b["tekst"] == "Vi skal i **skoven** i morgen" and b["haster"] and b["kalender"] == ["Skovtur"], b  # hele beskeden kan læses i panelet
+    p = panel(hass)
+    assert p["besked"] is None and p["beskeder"][0]["ulaest"] and len(p["beskeder"]) == 1, p["beskeder"]  # ulæst i Aula: mærket, ikke vist to gange
     assert "låseskærm" in KALD["ai"][0]["instructions"] and "kort" in KALD["ai"][0]["structure"]
 
     # korte beskeder: AI'ens korte tekst til telefonen og hele teksten i panelet – slået fra: som før, uden det ekstra felt
@@ -211,8 +215,9 @@ async def main():
         AI["besked"] = lang | {"kort": kort}
         await ny_besked(hass, f"Lang {valg} {kort}", "Pædagog A", "En lang besked")
         m = KALD["notify"][0][2]
-        assert m.endswith(vent_paa) and (len(m) <= 170) is valg and a.t["seneste"]["resume"].endswith("Pak hue"), m
+        assert m.endswith(vent_paa) and (len(m) <= 170) is valg and a.t["beskeder"][0]["resume"].endswith("Pak hue"), m
         assert ("kort" in KALD["ai"][0]["structure"]) is valg
+        assert kort or m.startswith("Pak hue · Lang tekst"), m  # uden kort felt: handlingen først
     type(a).korte, AI["besked"] = korte, gem
 
     # samme besked igen (sensor genudsendt) → intet; egen afsender → intet; tom tekst → intet
@@ -243,6 +248,7 @@ async def main():
     AI["besked"] = AI["besked"] | {"relevant": "nej", "events_json": '[{"titel": "Hent tidligt", "dato": "2026-12-16", "hele_dagen": true}]'}
     await ny_besked(hass, "Tur2", "Pædagog B", "Husk turen")
     assert len(KALD["ai"]) == 1 and not KALD["opret"] and not KALD["notify"], KALD
+    assert a.t["beskeder"][0]["emne"] == "Tur2" and a.t["beskeder"][0]["uvigtig"]  # men den kan læses i panelet
 
     # fødselsdage fravalgt: en invitation sendes ikke til AI'en (adresse/telefon), kun en kort besked
     n_ai, har = len(KALD["ai"]), a.har
@@ -256,6 +262,7 @@ async def main():
     AI["fejl"] = True
     await ny_besked(hass, "X", "Pædagog B", "noget")
     assert not KALD["opret"] and a.ai_fejl == "AI nede" and [n[2] for n in KALD["notify"]] == ["X: noget"] * 2, KALD["notify"]  # som uden AI
+    assert a.t["beskeder"][0]["tekst"] == "noget" and "resume" not in a.t["beskeder"][0]
     KALD["notify"].clear()
     AI["fejl"] = False
 
@@ -364,10 +371,10 @@ async def main():
             self.svar = r
     f = Forbindelse()
     sys.modules["custom_components.phome_aula"].ws_data(hass, f, {"id": 1, "type": "phome_aula/data"})
-    assert f.svar["aftaler"] == at["aftaler"] and f.svar["besked"]["emne"] == "Opfundet"
+    assert f.svar["aftaler"] == at["aftaler"] and f.svar["beskeder"] == at["beskeder"]
     assert s.state == "3" and [x["navn"] for x in at["aftaler"]] == ["Skovtur", "Teater", "Forældresamtale"], at["aftaler"]
     assert at["aftaler"][0]["medbring"] == "Madpakke" and at["samtaler"][0]["tid"] == "14.00"
-    assert at["besked"]["emne"] == "Opfundet" and at["indstillinger"]["resume"] is True
+    assert at["besked"] is None and [b["emne"] for b in at["beskeder"] if b.get("ulaest")] == ["Opfundet"] and at["indstillinger"]["resume"] is True
     assert at["indstillinger"]["tema"] == "taskehuset"  # standardtema uden valg
 
     # --- dagens resumé: venter, intet fremmøde, sender med opslag, kun én gang ---
@@ -452,7 +459,7 @@ async def main():
     AI["besked"] = {"relevant": "ja", "haster": "nej", "resume": "Lukket fredag.", "handling": "",
                     "events_json": json.dumps([{"titel": "Lukkedag", "dato": "2026-12-18", "hele_dagen": True}])}
     await ny_besked(hass, "Lukket", "Pædagog C", "Lukket fredag")
-    assert len(KALD["ai"]) == 1 and not KALD["opret"] and not KALD["notify"] and a.t["seneste"]["resume"] == "Lukket fredag."
+    assert len(KALD["ai"]) == 1 and not KALD["opret"] and not KALD["notify"] and a.t["beskeder"][0]["resume"] == "Lukket fredag."
 
     # --- fremmøde, ferie og lukkedage (kun GET) ---
     hass.config_entries.async_update_entry(entry, options=entry.options | {"skygge": False})

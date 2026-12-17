@@ -63,6 +63,17 @@ def fingeraftryk(emne: object, afsender: object, tekst: object) -> str:
     return hashlib.md5(f"{emne or ''}|{afsender or ''}|{tekst or ''}".encode()).hexdigest()
 
 
+BESKEDER_DAGE, BESKEDER_MAKS, UVIGTIGE_MAKS = 14, 30, 10
+
+
+def husk_beskeder(gamle: list[dict], ny: dict | None, nu: datetime) -> list[dict]:
+    """Panelets beskeder, nyeste først: højst 30 vigtige og 10 sorteret fra, højst 14 dage gamle. Samme besked igen erstatter den gamle."""
+    fra = (nu - timedelta(days=BESKEDER_DAGE)).isoformat()
+    alle = ([ny] if ny else []) + [b for b in gamle if b["tid"] >= fra and not (ny and b["id"] == ny["id"])]
+    vigtige, uvigtige = [b for b in alle if not b.get("uvigtig")][:BESKEDER_MAKS], [b for b in alle if b.get("uvigtig")][:UVIGTIGE_MAKS]
+    return [b for b in alle if b in vigtige or b in uvigtige]
+
+
 def egen(afsender: object, ignorer: list[str]) -> bool:
     """Skrevet af familien selv (afsenderen indeholder et af navnene)?"""
     a = str(afsender or "").lower()
@@ -472,8 +483,9 @@ def _mu_dato(v: object) -> str:
         return lokal(s)[:10]
     if not (m := re.match(r"/Date\((-?\d{1,14})", s)):
         return ""
-    d = (datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=min(int(m.group(1)), 10**13))) if int(m.group(1)) > 0 else None
-    return d.astimezone(LOKAL_TZ).date().isoformat() if d else ""  # (.NET's tomme dato er negativ)
+    if (ms := int(m.group(1))) <= 0:  # .NET's tomme dato er negativ
+        return ""
+    return (datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=ms)).astimezone(LOKAL_TZ).date().isoformat()
 
 
 def skole(a: dict, i_dag: date) -> dict:

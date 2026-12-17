@@ -43,7 +43,11 @@
             { fornavn: "Liv", institution: "Skovskolen", gruppe: "5.B", status: "n/a", ind: null, ud: null }].filter((b) => navne.includes(b.fornavn)),
     besked: valg.ren ? { emne: "Juleklip", afsender: "Pædagog A", tekst: "Husk at tage en saks med i morgen. Tak!" }  // #ren: til README-billeder
       : { emne: "Juleklip <script>alert(1)<\/script>", afsender: "Pædagog A", tekst: "Husk at tage en saks med i morgen. <b>Tak!</b>" },
-    seneste: { afsender: "Pædagog B", emne: "Skovtur", resume: "Skovtur i morgen 9–13. Pak madpakke og drikkedunk.", tid: t(3) },
+    beskeder: [{ id: "1", kilde: "Aula", afsender: "Pædagog B", emne: "Skovtur", resume: "Skovtur i morgen 9–13. Pak madpakke og drikkedunk.", kalender: ["Skovtur"], haster: true, tid: t(3),
+                 tekst: "Kære forældre\n\nI morgen går turen til **skoven** kl. 9–13. Børnene skal have:\n• madpakke\n• drikkedunk\n\nHilsen Mariehønen" },
+               { id: "2", kilde: "Aula", afsender: "Forælder C", emne: "Glemt hue", uvigtig: true, tid: t(26), tekst: "Er der nogen, der har set en blå hue?" },
+               { id: "3", kilde: "Aula", afsender: "Leder", emne: "Nyt fra bestyrelsen", tid: t(50), tekst: "Referatet fra mødet ligger nu på opslagstavlen." },
+               { id: "4", kilde: "Aula", afsender: "Pædagog A", emne: "Juleklip", resume: "Tag en saks med fredag.", tid: t(75), tekst: "Husk en saks fredag." }],
     resume: { dato: d(0), tekst: "Ida har klippet julepynt og været på legepladsen i sneen. Bo har haft matematik med terninger.",
               husk: "Tilmeld juleafslutning inden fredag", tilstede: "Ida kom kl. 07.30 og er der stadig.", opslag: 2, billeder: 5 },
     aftaler: [{ dato: d(0), tid: "Hele dagen", navn: "Ida · Nissedag", medbring: "" }, { dato: d(9), tid: "09.00", navn: "Ida · Teater", medbring: "" },

@@ -31,3 +31,4 @@ jobs:
       - run: python -X utf8 tests/test_tolk.py
       - run: python -X utf8 tests/test_koordinator.py
       - run: python -X utf8 tests/test_intra.py
+      - run: node tests/js/test_pak.js

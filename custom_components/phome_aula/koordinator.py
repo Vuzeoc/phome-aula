@@ -30,7 +30,6 @@ INTRA_ISSUES = ("intra_login", "intra_forbindelse")
 INTRA_STOP = ("intra_login", "intra_kontakt")
 PLADS_FEJL = "AI'en ændrede pladsholderne for navne"  # så får også et opslag en kort besked i stedet for at forsvinde
 _LOGGER = logging.getLogger(__name__)
-SENESTE_TEGN = 700  # panelets "Seneste vigtige besked": hele teksten, også når telefonens er kort
 AI_TID = 120
 
 
@@ -166,8 +165,10 @@ class Aula:
 
     async def start(self) -> None:
         gemt = await self._store.async_load()
-        self.t = {"fp": "", "fps": [], "set_ids": [], "foerste": True, "resume_dato": "", "resume": {}, "seneste": {}, "ved": {},
+        self.t = {"fp": "", "fps": [], "set_ids": [], "foerste": True, "resume_dato": "", "resume": {}, "beskeder": [], "ved": {},
                   "ferie_mindet": {}, "uge_dato": "", "uge": {}, "fi": {}} | (gemt or {})
+        if (s := self.t.pop("seneste", None)) and not self.t["beskeder"]:  # (til og med 0.1.5: kun den seneste besked)
+            self.t["beskeder"] = [{"id": "", "kilde": "Aula", "tekst": ""} | s]
         if self.t["fp"] and self.t["fp"] not in self.t["fps"]:  # (fra 0.1.4: kun ét fingeraftryk)
             self.t["fps"].append(self.t["fp"])
         if gemt is None:  # ny installation: den besked, der står nu, er gammel – den behandles ikke
@@ -396,9 +397,17 @@ class Aula:
             await self.behandl(str(a.get("sender") or ""), str(a.get("subject") or ""), str(a.get("text") or ""))
         except Exception:  # noqa: BLE001 – beskeden må ikke forsvinde lydløst
             _LOGGER.exception("PHome Aula: beskeden kunne ikke behandles")
+            await self._husk_besked("Aula", str(a.get("sender") or ""), str(a.get("subject") or ""), str(a.get("text") or ""))
             if self.tillad("beskeder") or self.samvaer.get("haster", True):  # ukendt indhold: kan haste
-                await self._send("Aula · ny besked", "Der er en ny besked i Aula, som PHome Aula ikke kunne læse. Åbn Aula.")
+                await self._send("Aula · ny besked", "Der er en ny besked i Aula, som PHome Aula ikke kunne behandle. Læs den i panelet.")
         await self._gem()  # gemt efter behandlingen: afbrydes den af en genstart, tages beskeden igen ved næste start
+
+    async def _husk_besked(self, kilde: str, afsender: str, emne: str, tekst: str, **ai: Any) -> None:
+        """Panelets liste "Beskeder": AI'ens tekst og hele den oprindelige besked, så den kan læses uden at åbne Aula."""
+        ny = {"id": tolk.fingeraftryk(emne, afsender, tekst), "kilde": kilde, "afsender": afsender, "emne": emne,
+              "tekst": tolk.formateret(tekst), "tid": dt_util.now().isoformat()} | ai
+        self.t["beskeder"] = tolk.husk_beskeder(self.t["beskeder"], ny, dt_util.now())
+        await self._gem()
 
     async def behandl(self, afsender: str, emne: str, tekst: str, kun_vigtigt: bool = False, proev: bool = False, kilde: str = "Aula",
                       boern: list[dict] | None = None) -> dict:
@@ -421,8 +430,7 @@ class Aula:
             if not self.ai or (self.uden_foedselsdage and tolk.foedselsdag(f"{emne} {ren}")):
                 ud = {"ai_ok": False, "relevant": not kun_vigtigt, "haster": False, "resume": ren[:200], "handling": "", "events": []}
                 if not proev and not kun_vigtigt:
-                    self.t["seneste"] = {"afsender": afsender, "emne": emne, "resume": tolk.afkort(ren, SENESTE_TEGN), "tid": dt_util.now().isoformat()}
-                    await self._gem()
+                    await self._husk_besked(kilde, afsender, emne, tekst)
                     await send(f"{kilde} · {afsender or kilde}", (f"{emne}: " if emne else "") + tolk.afkort(ren, 200), None)
                 return ud
             svar = await self._ai("Aula besked", prompt.besked(self.alle_boern, i_dag, afsender, emne, ren, self.uden_foedselsdage), prompt.BESKED,
@@ -438,6 +446,7 @@ class Aula:
             if proev:
                 return ud
             if not ok and (not kun_vigtigt or ud["ai_fejl"] == PLADS_FEJL):  # AI'en svarede ikke: beskeden må ikke forsvinde – som uden AI
+                await self._husk_besked(kilde, afsender, emne, tekst)
                 await send(f"{kilde} · {afsender or kilde}", (f"{emne}: " if emne else "") + tolk.afkort(ren, 200), None)
                 return ud
             # delebørn: handler beskeden om en af mine dage (fx idrætstøj onsdag), sendes den nu – den eftersendes ikke senere
@@ -454,11 +463,13 @@ class Aula:
                         eksisterende.append({"summary": d["summary"], "start": start})
             if ud["relevant"] and resume and (not kun_vigtigt or ud["haster"] or handling or evs):
                 lang = resume + (f" {handling}" if handling and handling not in resume else "")
-                self.t["seneste"] = {"afsender": afsender, "emne": emne, "resume": tolk.mobil("", lang, i_kal, True)[:SENESTE_TEGN],
-                                     "tid": dt_util.now().isoformat()}
-                await self._gem()
+                await self._husk_besked(kilde, afsender, emne, tekst, resume=lang, kalender=i_kal, haster=ud["haster"])
+                if not kort and handling and handling not in resume and len(lang) > 100:  # ingen kort tekst: det, I skal gøre, må ikke skæres væk
+                    kort = f"{handling} · {resume}"
                 tekst_ud = tolk.mobil(kort, lang, i_kal, ud["haster"] or not self.korte)
                 await send(f"{kilde} · {afsender or kilde}{' · HASTER' if ud['haster'] else ''}", tekst_ud, ud["haster"])
+            elif ok and not kun_vigtigt:  # ikke vigtig: ingen besked, og i panelet kun under "sorteret fra"
+                await self._husk_besked(kilde, afsender, emne, tekst, uvigtig=not relevant)
             return ud
 
     # ---------- opslag ----------

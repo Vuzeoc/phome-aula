@@ -224,7 +224,7 @@ Hele panelet (her uden AI – med en AI kommer dagens resumé og ugens overblik 
 ![Hele sidepanelet](billeder/guide/10-panel-hele.png)
 
 Kort, der ikke har noget at vise (fx skole for et børnehavebarn), bliver væk af sig selv. Med kun ForældreIntra viser panelet
-seneste vigtige besked, pak tasken og ugens aftaler fra jeres kalender.
+beskederne, pak tasken og ugens aftaler fra jeres kalender.
 
 ## 8. Skyggetilstand og ændringer bagefter
 

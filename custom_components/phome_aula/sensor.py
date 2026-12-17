@@ -51,6 +51,11 @@ def panel_data(a) -> dict:
     m = a.hass.states.get(a.besked_sensor)
     besked = ({"emne": tolk.ren(m.attributes.get("subject")), "afsender": tolk.ren(m.attributes.get("sender")),
                "tekst": tolk.ren(m.attributes.get("text"))[:600]} if m and m.state == "on" else None)
+    beskeder = tolk.husk_beskeder(a.t["beskeder"], None, dt_util.now())
+    if besked:  # står den ulæste besked på listen, mærkes den dér i stedet for at blive vist to gange
+        fp = tolk.fingeraftryk(m.attributes.get("subject"), m.attributes.get("sender"), m.attributes.get("text"))
+        if any(b["id"] == fp for b in beskeder):
+            beskeder, besked = [b | {"ulaest": True} if b["id"] == fp else b for b in beskeder], None
     # delebørn: aftaler og skoledata kun på dagene hos mig; et fornavn kan høre til flere profiler (skole + SFO) – mindst én tilladt
     fornavn: dict[str, list[dict]] = {}
     for b in a.alle_boern:
@@ -65,7 +70,7 @@ def panel_data(a) -> dict:
              for b in a.boern} if a.har("fremmoede") else {}
     return copy.deepcopy({
         "boern": boern,
-        "besked": besked, "seneste": a.t["seneste"], "resume": a.t["resume"],
+        "besked": besked, "beskeder": beskeder, "resume": a.t["resume"],
         "aftaler": aftaler, "samtaler": a.v["samtaler"], "opslag": a.v["opslag"] if a.har("opslag") else [],
         "opdateret": a.v.get("opdateret"),
         "tider": tider,

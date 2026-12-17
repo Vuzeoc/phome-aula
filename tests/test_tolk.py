@@ -1,6 +1,6 @@
 # Ren logik (ingen HA). Kør: H tests/test_tolk.py
 import json, pathlib, sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "custom_components" / "phome_aula"))
 import tolk  # noqa: E402
@@ -76,6 +76,16 @@ for raa, dato in (("/Date(1797465600000)/", "2026-12-17"), ("/Date(1797462000000
 assert tolk.afkort("Husk madpakke, og regntøj", 16) == "Husk madpakke…" and tolk.afkort("a" * 20, 10) == "a" * 9 + "…"
 assert tolk.mobil("", "Tur. " * 80, ["Skovtur"] * 20, False).count("…") == 2 and len(tolk.mobil("", "Tur. " * 80, ["Skovtur"] * 20, False)) <= 170
 assert tolk.mobil("kort", "Lang", ["Tur"], True) == "Lang I kalenderen: Tur." and tolk.mobil("kort", "Lang", ["Tur"], False) == "kort 📅 Tur"
+# panelets beskeder: nyeste først, højst 30 og 14 dage; samme besked igen står kun én gang
+_nu = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+bs = []
+for i in range(40):
+    bs = tolk.husk_beskeder(bs, {"id": str(i), "tid": (_nu + timedelta(hours=i)).isoformat()}, _nu + timedelta(hours=i))
+assert len(bs) == 30 and bs[0]["id"] == "39"
+assert [b["id"] for b in tolk.husk_beskeder(bs, {"id": "38", "tid": _nu.isoformat()}, _nu)][:3] == ["38", "39", "37"]
+u = [{"id": f"u{i}", "tid": _nu.isoformat(), "uvigtig": True} for i in range(50)]
+assert len(x := tolk.husk_beskeder(u + bs, None, _nu)) == 40 and sum(1 for b in x if b.get("uvigtig")) == 10  # ligegyldige fortrænger ikke vigtige
+assert tolk.husk_beskeder(bs, None, _nu + timedelta(days=20)) == [] and tolk.husk_beskeder(bs, None, _nu) == bs
 # ordgrænse: "Bo" er ikke "Bowling", "Ida" er ikke "Frida"; barnet sættes, så panelet kan vise hvis aftale det er
 af = tolk.aftaler([{"summary": "Bowling med arbejdet", "start": "2026-12-15"}, {"summary": "Frida til tandlæge", "start": "2026-12-15"},
                    {"summary": "Bo · Svømning", "start": "2026-12-15"}], ["Ida", "Bo"])
@@ -231,7 +241,6 @@ assert tolk.uden_mark(tolk.mark("a" + tolk.MS + "b")) == "ab"  # data kan ikke l
 print("test_tolk: ok (skjul_data)")
 
 # delebørn
-from datetime import timedelta  # noqa: E402
 d0 = date(2026, 12, 14)
 assert [tolk.rytme_hos(d0 + timedelta(days=k), d0, 7, 7) for k in (0, 6, 7, 13, 14, -1)] == [True, True, False, False, True, False]
 assert not tolk.rytme_hos(d0, d0, 0, 0)
