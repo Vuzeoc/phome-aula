@@ -61,8 +61,8 @@ Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal
   ud, og ingen af jer har været ved institutionen de sidste 45 minutter. **Ingen zone skal oprettes:** institutionen slås op i
   OpenStreetMap ud fra navn og kommune fra Aula, og I bekræfter stedet på et kort under opsætningen.
 - **Sidepanel** – børnenes dag lige nu med tidslinje, dagens resumé (og "Lav resumé nu"), pak tasken i dag og i morgen, ulæst besked,
-  ugen (bladr to uger frem med pilene), seneste opslag og samtaler. Følger jeres Home Assistant-tema. Har en dag mere end
-  tre aftaler, vises resten med "+… mere". Ting i **Pak tasken**, der kun kommer fra skemaet, er mærket "(efter skemaet)": er timen aflyst
+  ugen (bladr to uger frem med pilene), seneste opslag og samtaler. Følger jeres Home Assistant-tema. Ugen viser alle
+  dagens moduler og aftaler. Ting i **Pak tasken**, der kun kommer fra skemaet, er mærket "(efter skemaet)": er timen aflyst
   i ugeplanen, ved panelet det ikke.
 - **Delebørn** – valgfrit: bor et barn kun hos jer en del af tiden, kan beskeder, resumé, påmindelser og panelet holde sig til
   jeres dage ([Delebørn](#delebørn-valgfrit)).

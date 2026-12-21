@@ -76,10 +76,14 @@
     indstillinger: { skygge: !valg.ren, ai: true, kalender: "calendar.familie", resume: true, resume_tid: "15:30", ai_fejl: "", tema: valg.tema,
                      funktioner: ["beskeder", "opslag", "resume", "fremmoede", "afhentning", "ferie", "skole"] },
   };
+  // #skema: hele skemaet for skolebørnene (6 moduler pr. hverdag), så ugen kan prøves med mange aftaler
+  if (valg.skema) for (let i = 0; i < 21; i++) if (![0, 6].includes(new Date(d(i) + "T12:00").getDay()))
+    for (const barn of navne.filter((n) => n !== "Ida")) ["Dansk", "Matematik", "Engelsk", "Natur/teknologi", "Idræt", "Musik"].forEach((fag, m) =>
+      attr.aftaler.push({ dato: d(i), tid: `${String(8 + m).padStart(2, "0")}.00`, navn: `${fag}, Lærer ${"ABCDEF"[m]}`, medbring: "", barn, skema: true }));
   const el = document.querySelector("phome-aula-panel");
   const smal = matchMedia("(max-width: 870px)");  // samme grænse som HA's narrow
   el.narrow = smal.matches; smal.onchange = () => { el.narrow = smal.matches; };
   el.hass = { states: { "sensor.phome_aula": { state: "4", last_updated: nu.toISOString(), attributes: attr } }, themes: { darkMode: !valg.lys },
-              callService: async (...a) => { console.log("kald", a); await new Promise((r) => setTimeout(r, 300)); } };
+              callWS: async () => structuredClone(attr), callService: async (...a) => { console.log("kald", a); await new Promise((r) => setTimeout(r, 300)); } };
 </script>
 </body></html>

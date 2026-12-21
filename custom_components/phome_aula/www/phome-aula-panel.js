@@ -324,8 +324,7 @@ class PHomeAulaPanel extends (typeof HTMLElement !== "undefined" ? HTMLElement :
       return `<div class="dag${d.i === 0 ? " i0" : ""}${lukket ? " luk" : fd.slags === "weekend" ? " we" : ""}">
       <div class="lille">${esc(d.navn)}</div><div class="n">${d.dag}</div>${fri}${tid.map((x) =>
         `<div class="a mut">${flere ? barn(x[0]) + " " : ""}<span class="tid">${esc(x[1])}</span></div>`).join("")}${d.aftaler.length
-        ? d.aftaler.slice(0, 3).map(linje).join("") + (d.aftaler.length > 3
-          ? `<details class="a"${aaben(dato)}><summary>+${d.aftaler.length - 3} mere</summary>${d.aftaler.slice(3).map(linje).join("")}</details>` : "")
+        ? d.aftaler.map(linje).join("")
         : fri || tid.length ? "" : `<div class="a mut">ingen aftaler</div>`}</div>`; }).join("")}</div></div>`;
 
     const fe = a.ferie || [], lu = a.lukket || [];
