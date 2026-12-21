@@ -114,7 +114,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if ok and "frontend" in hass.config.components:
         frontend.async_remove_panel(hass, PANEL, warn_if_unknown=False)
-    entry.runtime_data.stoppet = not ok  # kunne ikke fjernes: kører videre
+    if not ok:  # kunne ikke fjernes: kører videre. Ellers forbliver den gamle stoppet, så kørsler i gang ikke sender eller gemmer
+        entry.runtime_data.stoppet = False
     return ok
 
 

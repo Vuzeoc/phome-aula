@@ -34,7 +34,7 @@ Til både dagtilbud og skole. Under **Funktioner** vælger I selv, hvad der skal
   Kommer der flere beskeder på én gang, kommer de alle med. Beskeder, I selv nåede at læse i Aula først, vises også, men giver ingen besked.
 - **Vedhæftede filer (valgfrit, standard fra)** – mange invitationer og ugeplaner kommer som fil. *Læs vedhæftede PDF-filer* læser teksten
   i jeres egen Home Assistant, viser den i panelet og lader AI'en bruge den. *Læs vedhæftede billeder* sender billeder i beskeder og
-  scannede PDF-filer til AI'en, som læser teksten i dem. Der skal ikke installeres andet. Selve billederne vises ikke i panelet, og
+  scannede PDF-filer (sammen med *Læs vedhæftede PDF-filer*) til AI'en, som læser teksten i dem. Der skal ikke installeres andet. Selve billederne vises ikke i panelet, og
   Word-filer og links læses ikke – de står med navn.
 - **Aktiviteter i kalenderen** – ture, lukkedage, møder m.m. med dato skrives i den kalender, I vælger, med "Medbring: …". Står
   aftalen der allerede samme dag, oprettes den ikke igen.
@@ -161,7 +161,7 @@ To valg er slået fra, til I selv slår dem til:
 
 - **Læs vedhæftede PDF-filer:** PDF'en hentes fra Aula og læses i jeres egen Home Assistant. Kun teksten går til AI'en, på samme måde som
   beskedens tekst (også med Skjul navne). Filen gemmes ikke.
-- **Læs vedhæftede billeder:** billeder i beskeder (højst 4) og scannede PDF-filer sendes til AI'en. Det gælder også almindelige fotos,
+- **Læs vedhæftede billeder:** billeder i beskeder (højst 4) og scannede PDF-filer i beskeder (sammen med *Læs vedhæftede PDF-filer*) sendes til AI'en. Det gælder også almindelige fotos,
   hvor andre børn kan være med, og tekst om fødselsdage inde i et billede. Vælger I en AI i skyen, så tænk over det, før I slår det til.
   Billeder i opslag sendes aldrig. Med Skjul navne slået til sendes ingen billeder, for navne i et billede kan ikke skjules.
 
@@ -174,6 +174,7 @@ beskeder – højst 40 og højst 14 dage, med hele teksten, også fra PDF-filer)
   enkeltvis til AI'en (dagens resumé får stadig alle dagens opslag).
 - **AI'en kan ikke styre jeres hjem:** teksten fra Aula markeres som data, AI'ens svar renses for links, og en samtaleagent,
   der må styre Home Assistant, kan ikke vælges. Bedst er en AI Task, som slet ikke kan styre noget.
+- **Hvem kan se panelet:** alle, der kan logge ind i jeres Home Assistant, kan åbne panelet Aula og læse beskederne – også et barns login eller en skærm på væggen.
 - **Fejlrapport:** under Indstillinger → Enheder & tjenester → PHome Aula → ⋮ → Download diagnostik får I en fil uden navne,
   beskeder og steder.
 - **Kun læsning i Aula:** PHome Aula læser fra Aula og ændrer aldrig noget dér – beskeder bliver ikke markeret som læst, ingen svar på ferieanmodninger, ingen sygemelding,

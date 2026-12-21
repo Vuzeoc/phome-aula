@@ -80,7 +80,7 @@ async def falsk_api(call):
         if m in call.data["uri"]:
             return svar
     if "messaging.getThreads" in call.data["uri"] and TRAADE:
-        return {"status": {"code": 0}, "data": {"threads": [{"id": i, "subject": t["emne"], "read": t.get("laest", False),
+        return {"status": {"code": 0}, "data": {"threads": [{"id": i, "subject": t["emne"], "read": t.get("laest", False), "sensitive": t.get("foelsom", False),
                 "latestMessage": {"id": "x", "sendDateTime": t["beskeder"][0]["sendDateTime"]}} for i, t in TRAADE.items()]}}
     if "messaging.getMessagesForThread" in call.data["uri"]:
         t = TRAADE[int(re.search(r"threadId=(\d+)", call.data["uri"]).group(1))]
@@ -283,6 +283,19 @@ async def filer_og_traade(hass, a):
     await a.hent_beskeder()
     del a.har
     assert "Testvej" not in KALD["ai"][0]["instructions"] and "Testvej" in a.t["beskeder"][0]["filer"][0]["tekst"]
+    # ... og en invitation, der kun er et billede, går heller ikke til AI'en, når filnavnet siger fødselsdag
+    nulstil()
+    a.har = lambda f: f != "foedselsdage" and K.har(a, f)
+    TRAADE[7]["beskeder"].insert(0, bsk("Kom og vær med", minut(17.5), filer=[fil("Invitation til fødselsdag.jpg", jpg, True)]))
+    await a.hent_beskeder()
+    del a.har
+    assert not KALD["ai"] and not KALD["set"] and a.t["beskeder"][0]["tekst"] == "Kom og vær med", KALD
+    # en tråd, Aula selv kalder følsom, hentes ikke og går aldrig til AI'en – heller ikke når sessionen kunne læse den
+    nulstil()
+    TRAADE[8] = {"emne": "Fra psykologen", "foelsom": True, "beskeder": [bsk("Fortroligt", minut(17.7))]}
+    await a.hent_beskeder()
+    assert not KALD["ai"] and not any("threadId=8" in u for u in KALD["api"]) and emner()[0] == "Følsom besked", (KALD, emner())
+    del TRAADE[8]
     # Skjul navne: billeder sendes aldrig, og navne i PDF'en skjules
     K.laes_billeder, skjul = bil_p, K.skjul_navne
     K.skjul_navne = property(lambda s: True)
@@ -300,7 +313,8 @@ async def filer_og_traade(hass, a):
     # opslag: PDF'en læses, men adressen kommer aldrig i panelets data – og billeder på opslag sendes aldrig
     K.laes_billeder = property(lambda s: True)
     nulstil()
-    POSTER.insert(0, post(88, "Forældremøde", "", NU[0]) | {"attachments": [fil("moede.pdf", lav_pdf("Forældremøde tirsdag den 5. januar kl. 17")), fil("a.jpg", jpg, True)]})
+    POSTER.insert(0, post(88, "Forældremøde", "", NU[0]) | {"attachments": [fil("moede.pdf", lav_pdf("Forældremøde tirsdag den 5. januar kl. 17")), fil("a.jpg", jpg, True),
+                                                                          fil("klassefoto.pdf", lav_pdf(""))]})
     await a.hent_opslag()
     assert len(KALD["ai"]) == 1 and "tirsdag den 5. januar" in KALD["ai"][0]["instructions"] and "attachments" not in KALD["ai"][0], KALD["ai"]
     assert "HEMMELIG" not in json.dumps(panel(hass), default=str) and a.v["opslag"][0]["billeder"] == 1
@@ -897,7 +911,8 @@ async def main():
         assert privat not in tekst, (privat, tekst)
 
     # --- genindlæs + fjern: panelet og tjenester fejler pænt ---
-    assert await hass.config_entries.async_unload(entry.entry_id)
+    gammel = entry.runtime_data
+    assert await hass.config_entries.async_unload(entry.entry_id) and gammel.stoppet  # kørsler, der stadig er i gang, sender og gemmer ikke
     try:
         await hass.services.async_call("phome_aula", "dagens_resume", {}, blocking=True, return_response=True)
         raise AssertionError("skulle fejle")

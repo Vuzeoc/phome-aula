@@ -140,7 +140,7 @@ Funktioner, institutionen ikke bruger, viser bare intet.
    - **Korte beskeder på telefonen** – standard til. Beskederne afkortes til låseskærmen; haster-beskeder afkortes aldrig. Feltet står lige under telefonerne.
    - **Skjul navne for AI'en** – valgfrit, standard fra (se [Børnedata og privatliv](../README.md#børnedata-og-privatliv)).
    - **Læs vedhæftede PDF-filer** – valgfrit, standard fra. Teksten i PDF-filer læses i jeres egen Home Assistant, vises i panelet og går med til AI'en.
-   - **Læs vedhæftede billeder** – valgfrit, standard fra. Billeder i beskeder og scannede PDF-filer sendes til AI'en, også almindelige fotos. Kræver en AI Task, der kan tage imod billeder (fx Google Gemini). Virker ikke sammen med Skjul navne (se [Børnedata og privatliv](../README.md#børnedata-og-privatliv)).
+   - **Læs vedhæftede billeder** – valgfrit, standard fra. Billeder i beskeder og – sammen med PDF-valget – scannede PDF-filer sendes til AI'en, også almindelige fotos. Kræver en AI Task, der kan tage imod billeder (fx Google Gemini). Virker ikke sammen med Skjul navne (se [Børnedata og privatliv](../README.md#børnedata-og-privatliv)).
    - **Dagens resumé fra kl.** – tidligste tidspunkt for resuméet (standard 15.30).
    - **Spring afsendere over** – fx jeres egne navne, så jeres egne beskeder ikke behandles. Udfyldt på forhånd fra Aula (ForældreIntra springer selv jeres sendte beskeder over).
    - **Må hente** – navne på alle, der må hente, også jer selv (fx "Anne, morfar"). En del af navnet er nok. Tomt felt = ingen advarsel om, hvem barnet gik med.

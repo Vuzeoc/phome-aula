@@ -89,7 +89,9 @@ assert [(f["navn"], f["slags"], bool(f["url"])) for f in tolk.filer([
     ("a.PDF", "pdf", True), ("b.jpeg", "billede", True), ("c.mp4", "andet", True), ("d.docx", "andet", True), ("Link", "andet", False), ("e.png", "billede", False)]
 assert tolk.filer(None) == [] and tolk.traade({"status": {"code": 5}, "data": None}) is None and tolk.traad_beskeder({"data": {}}) is None
 assert tolk.traade({"data": {"threads": [{"id": 1, "latestMessage": {"sendDateTime": "2026-12-14T10:00:00+01:00"}}, {"id": 2, "latestMessage": None}, "x"]}}) == [
-    {"id": "1", "tid": "2026-12-14T09:00:00+00:00", "laest": False}]
+    {"id": "1", "tid": "2026-12-14T09:00:00+00:00", "laest": False, "foelsom": False}]
+assert tolk.traade({"data": {"threads": [{"id": 1, "sensitive": True, "latestMessage": {"sendDateTime": "2026-12-14T10:00:00+01:00"}}]}})[0]["foelsom"]
+assert tolk.traade({"data": {"threads": [{"id": 1, "latestMessage": {"sendDateTime": "14/12 kl. 10"}}]}}) is None  # ukendt tidsformat: sensorens besked
 
 # panelets beskeder: nyeste først, højst 30 og 14 dage; samme besked igen står kun én gang
 _nu = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)

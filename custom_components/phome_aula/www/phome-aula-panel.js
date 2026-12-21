@@ -15,7 +15,7 @@ const ORD = [[/svøm/i, "svømmetøj og håndklæde"], [/gymnast|idræt|sport/i,
 function pak(aftaler, dato) {
   const r = [];
   // aftaler fra skemaet sidst: står tingen også i en besked, er den bekræftet. "Natur/teknologi" er ikke en tur,
-  // og i skemaet står læreren efter sidste komma ("Dansk, Laura Skovgaard" er ikke en skovtur)
+  // og i skemaet står læreren efter sidste komma ("Dansk, Lise Skovby" er ikke en skovtur)
   for (const e of aftaler.filter((x) => x.dato === dato).sort((x, y) => !!x.skema - !!y.skema)) {
     const navn = (e.skema ? e.navn.replace(/,[^,]*$/, "") : e.navn).replace(/natur|kultur|litteratur|struktur|transport/gi, "");
     if (e.medbring) r.push(e.medbring);

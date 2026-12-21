@@ -1,7 +1,7 @@
 {
   "domain": "phome_aula",
   "name": "PHome Aula",
-  "after_dependencies": ["ai_task", "aula", "calendar", "conversation", "frontend", "http", "notify", "panel_custom", "person", "websocket_api", "zone"],
+  "after_dependencies": ["ai_task", "aula", "calendar", "conversation", "frontend", "http", "media_source", "notify", "panel_custom", "person", "websocket_api", "zone"],
   "codeowners": ["@Vuzeoc"],
   "config_flow": true,
   "dependencies": [],
@@ -11,5 +11,5 @@
   "issue_tracker": "https://github.com/Vuzeoc/phome-aula/issues",
   "requirements": ["pypdf>=7.1.1,<8"],
   "single_config_entry": true,
-  "version": "0.1.6"
+  "version": "0.1.7"
 }

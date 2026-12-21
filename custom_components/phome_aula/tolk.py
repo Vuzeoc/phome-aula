@@ -115,8 +115,11 @@ def traade(svar: object) -> list[dict] | None:
     liste = data.get("threads") if isinstance(data, dict) else None
     if not isinstance(liste, list):
         return None
-    ud = [{"id": str(t["id"]), "tid": tid, "laest": bool(t.get("read"))} for t in liste
-          if isinstance(t, dict) and t.get("id") is not None and (tid := _utc((t.get("latestMessage") or {}).get("sendDateTime")))]
+    ud = [{"id": str(t["id"]), "tid": _utc(t["latestMessage"].get("sendDateTime")), "laest": bool(t.get("read")),
+           "foelsom": bool(t.get("sensitive"))} for t in liste
+          if isinstance(t, dict) and t.get("id") is not None and isinstance(t.get("latestMessage"), dict)]
+    if any(not t["tid"] for t in ud):  # ukendt tidsformat: hellere sensorens besked end ingen
+        return None
     return sorted(ud, key=lambda t: t["tid"])
 
 

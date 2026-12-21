@@ -1,5 +1,5 @@
 """Billeder til AI'en: HA's AI Task tager kun vedhæftninger som mediekilder. Et billede findes her kun i hukommelsen,
-under et tilfældigt navn og kun, mens AI-kaldet kører. Intet kan ses i mediebrowseren."""
+under et tilfældigt navn og kun, mens AI-kaldet kører (HA lægger det selv kort i en midlertidig fil under kaldet). Intet kan ses i mediebrowseren."""
 from __future__ import annotations
 
 from collections.abc import Iterator

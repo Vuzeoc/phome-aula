@@ -248,4 +248,4 @@ class Klient:
             self.diag["besked"] = "ukendt format"
             return None
         self.diag.pop("besked", None)
-        return sorted(ud, key=lambda b: b["id"])[-5:]
+        return sorted(ud, key=lambda b: b["id"])

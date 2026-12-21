@@ -455,8 +455,8 @@ class Aula:
         maerke: dict[str, str] = self.t["traade"]  # tråd → tiden for den seneste behandlede besked
         for t in [t for t in liste if t["tid"] > max(maerke.get(t["id"], ""), self.t["traad_fra"], gammel)][:TRAAD_MAKS]:
             fra = max(maerke.get(t["id"], ""), self.t["traad_fra"], gammel)
-            svar = await self._kald(AULA, "api_call", {"uri": TRAAD.format(t["id"])}, svar=True)  # kun GET: markerer ikke beskeden som læst
-            if isinstance(svar, dict) and (svar.get("status") or {}).get("code") == 403:  # kræver MitID
+            svar = None if t["foelsom"] else await self._kald(AULA, "api_call", {"uri": TRAAD.format(t["id"])}, svar=True)  # kun GET: markerer ikke beskeden som læst
+            if t["foelsom"] or isinstance(svar, dict) and (svar.get("status") or {}).get("code") == 403:  # kræver MitID – også når sessionen kunne læse den
                 emne, afsender, tekst = tolk.FOELSOM
                 beskeder = [{"emne": emne, "afsender": afsender, "tekst": tekst, "filer": [], "tid": t["tid"]}]
             elif (beskeder := tolk.traad_beskeder(svar)) is None:
@@ -504,8 +504,8 @@ class Aula:
             ren = tolk.ren(tekst)
             i_dag = dt_util.now().date()
             foedsel = lambda s: self.uden_foedselsdage and tolk.foedselsdag(s)  # noqa: E731
-            ai = bool(self.ai) and not uden_ai and not foedsel(f"{emne} {ren}")
-            laeste, billeder = await filer_.laes(self.hass, filer or [], self.laes_pdf, ai and self.laes_billeder and self.ai_kan_se)
+            ai = bool(self.ai) and not uden_ai and not foedsel(" ".join([emne, ren, *(f["navn"] for f in filer or [])]))
+            laeste, billeder = await filer_.laes(self.hass, filer or [], self.laes_pdf, ai and self.laes_billeder and self.ai_kan_se and not kun_vigtigt)  # billeder i opslag sendes aldrig
             husk = {"tid": tid, "filer": laeste}
             # uden AI – eller fødselsdage fravalgt og teksten er en fødselsdag (sendes ikke til AI'en):
             # kun en kort besked om direkte beskeder (ikke opslag)
@@ -563,7 +563,7 @@ class Aula:
             return ud
 
     # ---------- opslag ----------
-    async def _hent_poster(self, antal: int = 10) -> list[dict] | None:
+    async def _hent_poster(self, antal: int = 30) -> list[dict] | None:
         ids = list(self.o.get(CONF_VOKSNE) or []) + [b["id"] for b in self.boern]
         uri = "?method=posts.getAllPosts&parent=profile&index=0&" + "&".join(f"institutionProfileIds[]={i}" for i in ids) + \
               f"&limit={antal}&isUnread=false&ownPost=false"
